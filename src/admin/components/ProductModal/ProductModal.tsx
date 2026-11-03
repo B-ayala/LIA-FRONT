@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Modal from '../../../components/common/Modal/Modal';
 import ConfirmationModal from '../../../components/common/Modal/ConfirmationModal';
-import { buildMissingDataMessage, getMissingProductFields } from './productSaveWarning';
+import { ACTIVE_REQUIREMENT_MESSAGES, findMissingForActive, type ActiveRequirement } from './productActiveRequirements';
 import type { AdminProduct } from '../../store/adminStore';
 import type { ProductDraft } from './productDraft';
 import { extractErrorMessage } from '../../../utils/errorMessage';
@@ -40,6 +40,23 @@ interface ProductModalProps {
 
 const tabs = ['Datos Básicos', 'Variantes', 'Promociones', 'Descripción', 'Especificaciones', 'FAQ'];
 const DEFAULT_VISIBLE_VARIANT_OPTIONS = 6;
+// Pestaña donde se muestra cada error de campo; lo no listado vive en Datos Básicos.
+const ERROR_FIELD_TAB: Record<string, string> = {
+    sizeGuide: 'Variantes',
+    color: 'Variantes',
+    sizes: 'Variantes',
+    stock: 'Variantes',
+};
+// El error de un requisito de "Activo" se descarta al editar el dato que lo resuelve.
+const VARIANT_REQUIREMENTS: ActiveRequirement[] = ['color', 'sizes', 'stock'];
+const REQUIRED_WHEN_ACTIVE_HINT = '(obligatorio si está Activo)';
+const withoutFields = (fields: string[]) => (prev: Record<string, string>) => {
+    if (!fields.some(field => prev[field])) return prev;
+    const next = { ...prev };
+    fields.forEach(field => delete next[field]);
+    return next;
+};
+const tabOfErrorField = (field: string) => ERROR_FIELD_TAB[field] ?? tabs[0];
 
 const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: ProductModalProps) => {
 
@@ -120,7 +137,29 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
     const [faqs, setFaqs] = useState<FAQ[]>([]);
 
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-    const [missingDataMessage, setMissingDataMessage] = useState<string | null>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
+    // Se incrementa en cada validación fallida: dispara el scroll al error aunque el mensaje sea el mismo.
+    const [errorRevealRequest, setErrorRevealRequest] = useState(0);
+
+    const failValidation = (field: string, message: string) => {
+        setFieldErrors({ [field]: message });
+        setActiveTab(tabOfErrorField(field));
+        setErrorRevealRequest(n => n + 1);
+    };
+
+    // El mensaje puede quedar fuera de vista (ej: el admin estaba abajo, en las imágenes).
+    // Se desplaza solo el panel: scrollIntoView también movía el contenedor del modal y ocultaba su encabezado.
+    useEffect(() => {
+        const content = contentRef.current;
+        if (errorRevealRequest === 0 || !content) return;
+        const errorEl = content.querySelector<HTMLElement>('.form-group--error, [role="alert"]');
+        if (!errorEl) return;
+        const errorRect = errorEl.getBoundingClientRect();
+        const contentRect = content.getBoundingClientRect();
+        const centerOffset = (contentRect.height - errorRect.height) / 2;
+        content.scrollTo({ top: content.scrollTop + errorRect.top - contentRect.top - centerOffset, behavior: 'smooth' });
+        errorEl.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    }, [errorRevealRequest]);
     // undefined = el producto no maneja stock por talle: el formulario no gestiona su stock.
     const derivedSizeStock = useMemo(() => {
         const builtVariants = sanitizeProductVariants(
@@ -397,46 +436,35 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
 
         // Validación de borde en el cliente (el backend revalida nombre y precio).
         if (!name.trim()) {
-            setFieldErrors({ name: 'El nombre es requerido' });
-            setActiveTab('Datos Básicos');
+            failValidation('name', 'El nombre es requerido');
             return;
         }
 
         const priceValue = parseFloat(price);
         if (!Number.isFinite(priceValue) || priceValue <= 0) {
-            setFieldErrors({ price: 'El precio es requerido y debe ser mayor a 0' });
-            setActiveTab('Datos Básicos');
+            failValidation('price', 'El precio es requerido y debe ser mayor a 0');
             return;
         }
 
         if (transferPrice.trim() !== '') {
             const transferValue = parseFloat(transferPrice);
             if (!Number.isFinite(transferValue) || transferValue <= 0) {
-                setFieldErrors({ transferPrice: 'El precio con transferencia debe ser mayor a 0 (o dejalo vacío).' });
-                setActiveTab('Datos Básicos');
+                failValidation('transferPrice', 'El precio con transferencia debe ser mayor a 0 (o dejalo vacío).');
                 return;
             }
         }
 
         const sizeGuideProblem = findGuideProblem(sizeGuide);
         if (sizeGuideProblem) {
-            setFieldErrors({ sizeGuide: sizeGuideProblem });
-            setActiveTab('Variantes');
+            failValidation('sizeGuide', sizeGuideProblem);
             return;
         }
 
-        // Foto, stock y color incompletos requieren confirmación explícita antes de
-        // seguir (cubre también el caso "Activo" sin stock).
         // El estado `cardOptions` recién se actualiza en el próximo render: se usa lo que devolvió el editor.
         const payload = pendingOption ? { ...buildPayload(), cardOptions: pendingOption.value } : buildPayload();
-        const missing = getMissingProductFields({
-            imageUrls: payload.images,
-            stock: payload.stock ?? payload.unmanagedStock ?? 0,
-            variants: payload.variants,
-        });
-        if (missing.length > 0) {
-            setActiveTab('Datos Básicos');
-            setMissingDataMessage(buildMissingDataMessage(missing));
+        const missing = payload.status === 'active' ? findMissingForActive(payload) : null;
+        if (missing) {
+            failValidation(missing, ACTIVE_REQUIREMENT_MESSAGES[missing]);
             return;
         }
 
@@ -610,15 +638,16 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
         }));
     };
 
-    // El error de la guía se refiere a una versión anterior: cualquier edición lo descarta.
-    useEffect(() => {
-        setFieldErrors(prev => {
-            if (!prev.sizeGuide) return prev;
-            const next = { ...prev };
-            delete next.sizeGuide;
-            return next;
-        });
-    }, [sizeGuide]);
+    // Cada error se refiere a una versión anterior del dato: cualquier edición lo descarta.
+    useEffect(() => setFieldErrors(withoutFields(['sizeGuide'])), [sizeGuide]);
+    useEffect(() => setFieldErrors(withoutFields(VARIANT_REQUIREMENTS)), [variants]);
+    useEffect(() => setFieldErrors(withoutFields(['images'])), [images]);
+
+    const variantErrorOf = (variantName: string) => {
+        if (variantName.trim().toLowerCase() === 'color') return fieldErrors.color;
+        if (isSizeVariant(variantName)) return fieldErrors.sizes ?? fieldErrors.stock;
+        return undefined;
+    };
 
     const sizeVariantOptions = useMemo(() => {
         const talle = variants.find(variant => isSizeVariant(variant.name));
@@ -724,7 +753,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
             <div className="product-modal-container">
                 <div className="product-modal-sidebar">
                     {tabs.map(tab => {
-                        const hasError = tab === 'Datos Básicos' && Object.keys(fieldErrors).length > 0;
+                        const hasError = Object.keys(fieldErrors).some(field => tabOfErrorField(field) === tab);
                         return (
                             <button
                                 key={tab}
@@ -738,14 +767,14 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                     })}
                 </div>
 
-                <div className="product-modal-content">
+                <div className="product-modal-content" ref={contentRef}>
                     {/* ── DATOS BÁSICOS ── */}
                     {activeTab === 'Datos Básicos' && (
                         <div className="tab-pane">
                             <h3>Datos Básicos</h3>
                             <div className="admin-form-grid">
                                 <div className={`form-group${fieldErrors.name ? ' form-group--error' : ''}`}>
-                                    <label>Nombre del producto</label>
+                                    <label>Nombre del producto <small>(obligatorio)</small></label>
                                     <input
                                         type="text"
                                         placeholder="Ej: Remera Básica"
@@ -755,7 +784,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                     {fieldErrors.name && <span className="field-error-msg">{fieldErrors.name}</span>}
                                 </div>
                                 <div className={`form-group${fieldErrors.category ? ' form-group--error' : ''}`}>
-                                    <label>Categoría</label>
+                                    <label>Categoría <small>{REQUIRED_WHEN_ACTIVE_HINT}</small></label>
                                     <div className="cat-drop-wrapper">
                                         <button
                                             type="button"
@@ -880,7 +909,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                 </div>
                                 <div className="form-stack">
                                 <div className={`form-group${fieldErrors.price ? ' form-group--error' : ''}`}>
-                                    <label>Precio ($)</label>
+                                    <label>Precio ($) <small>(obligatorio)</small></label>
                                     <input
                                         type="number"
                                         placeholder="0.00"
@@ -942,9 +971,14 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                         <option value="active">Activo</option>
                                         <option value="inactive">Inactivo</option>
                                     </select>
+                                    <span className="status-hint">
+                                        {status === 'active'
+                                            ? 'Lo ve el cliente: pide categoría, foto, color y talle con stock.'
+                                            : 'Borrador: no se muestra en la tienda. Solo pide nombre y precio.'}
+                                    </span>
                                 </div>
-                                <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                                    <label>Imágenes del producto</label>
+                                <div className={`form-group${fieldErrors.images ? ' form-group--error' : ''}`} style={{ gridColumn: '1 / -1' }}>
+                                    <label>Imágenes del producto <small>{REQUIRED_WHEN_ACTIVE_HINT}</small></label>
                                     <p style={{ fontSize: '0.82rem', color: '#666', margin: '0 0 0.75rem' }}>
                                         La primera imagen será la principal. Podés agregar, reordenar o eliminar imágenes usando URLs.
                                     </p>
@@ -1022,6 +1056,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                             <Images size={14} /> Seleccionar de Cloudinary
                                         </button>
                                     </div>
+                                    {fieldErrors.images && <span className="field-error-msg" role="alert">{fieldErrors.images}</span>}
                                 </div>
                                 <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                                     <label>Imagen alternativa al pasar el mouse</label>
@@ -1075,7 +1110,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                             </div>
                                             {isColorVariant ? (
                                                 <div className="form-group">
-                                                    <label>Colores disponibles</label>
+                                                    <label>Colores disponibles <small>{REQUIRED_WHEN_ACTIVE_HINT}</small></label>
                                                     <div className="color-palette-picker">
                                                         {Object.entries(COLOR_MAP).map(([colorName, hex]) => {
                                                             const isSelected = selectedColors.includes(colorName);
@@ -1229,7 +1264,10 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                                 </div>
                                             ) : (
                                                 <div className="form-group">
-                                                    <label>Opciones disponibles</label>
+                                                    <label>
+                                                        Opciones disponibles
+                                                        {isSizeVariant(v.name) && <small> (talle y stock obligatorios si está Activo)</small>}
+                                                    </label>
                                                     <div className="options-editor">
                                                         <div className="options-list">
                                                             {(() => {
@@ -1430,6 +1468,9 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                                 </div>
                                             );
                                         })()}
+                                        {variantErrorOf(v.name) && (
+                                            <span className="field-error-msg" role="alert">{variantErrorOf(v.name)}</span>
+                                        )}
                                         {!isPermanentVariant(v.name) && (
                                             <button
                                                 className="admin-btn-secondary"
@@ -2032,21 +2073,6 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
             </div>
 
         </Modal>
-
-        <ConfirmationModal
-            isOpen={missingDataMessage !== null}
-            onClose={() => setMissingDataMessage(null)}
-            title="Faltan datos del producto"
-            message={missingDataMessage ?? ''}
-            status="error"
-            actionButtonText="Continuar igualmente"
-            cancelButtonText="Editar"
-            onActionClick={() => {
-                setMissingDataMessage(null);
-                setFieldErrors({});
-                onPreview(buildPayload());
-            }}
-        />
 
         <ConfirmationModal
             isOpen={deleteCatConfirm !== null}

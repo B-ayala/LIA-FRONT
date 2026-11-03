@@ -113,6 +113,19 @@
     flex-shrink: 0;
 }
 
+.status-hint {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.78rem;
+    color: var(--text-light);
+    line-height: 1.4;
+}
+
+/* `.tab-pane p` le gana en especificidad y dejaba los errores de la guía en gris, como texto de ayuda. */
+.tab-pane .size-guide-columns__error {
+    color: var(--color-danger);
+}
+
 /* Contenedor scrolleable interno para variantes */
 .tab-pane .variants-container {
     flex: 1;

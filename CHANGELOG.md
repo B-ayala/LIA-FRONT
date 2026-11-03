@@ -11,6 +11,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 - Checkout: si el precio cambió entre el carrito y la confirmación (409 `PRICE_CHANGED`), se avisa "El precio de tu pedido cambió", se recargan los precios y se muestra el total nuevo antes de volver a confirmar.
 
 ### Changed
+- Editar/Nuevo Producto: "Activo" exige categoría, al menos una foto, un color y un talle con stock; si falta algo, "Ver vista previa" lleva al campo y no deja seguir. "Inactivo" funciona como borrador: solo pide nombre y precio. Se quitó el aviso "Faltan datos del producto — Continuar igualmente". Las etiquetas marcan qué es obligatorio y debajo de "Estado" se explica la regla. Requiere el backend con `PRODUCT_INCOMPLETE`.
 - El precio "con transferencia" deja de ser solo informativo: es lo que se cobra al pagar por transferencia.
 - Panel admin: los colores del tema publicado (Temas / estaciones / personalizado) dejan de aplicarse al panel, que queda siempre en blanco y negro (incluye modales y scrollbars). El editor de Temas y la vista previa de producto siguen mostrando el tema real de la tienda. La tipografía ya no afectaba al panel.
 
@@ -43,6 +44,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 - Alta, recuperación y cambio de contraseña: contraseña de 8 a 64 caracteres con mayúscula, minúscula, número y símbolo (coincide con "Password requirements" de Supabase) (antes mínimo 6 sin más reglas); se rechaza lo que superaría 72 bytes en vez de truncarlo en silencio. Nombre de 2 a 60 caracteres (solo letras, espacios, apóstrofes, puntos y guiones), email hasta 254 y celular de 7 a 20. Los formularios muestran el límite como ayuda y frenan la escritura al llegar al máximo. Reglas en `utils/validation.ts`.
 
 ### Fixed
+- Detalle de producto: los círculos de color tenían un borde casi blanco y un color blanco o muy claro no se distinguía del fondo. Ahora tienen un borde gris oscuro semitransparente que se ve sobre cualquier color, también cuando está seleccionado.
+- Editar/Nuevo Producto: al tocar "Ver vista previa" con un dato inválido, el mensaje de error podía quedar fuera de la vista y el punto rojo marcaba siempre "Datos Básicos" (aun si el error era de la guía de talles, en Variantes). Ahora el punto aparece en la pestaña correcta y el panel se desplaza hasta el campo con error y lo enfoca.
+- Editar/Nuevo Producto > Variantes: los errores de la guía de talles se veían en gris, como texto de ayuda; ahora se muestran en rojo.
 - Editar Producto > Promociones: un texto escrito en "Nueva opción" sin tocar "Añadir opción" se perdía al ir a la vista previa; ahora se añade solo (o muestra su error y no avanza).
 - Editar Producto > Promociones: al editar una opción, el campo de texto quedaba aplastado por los íconos en la misma línea; ahora el texto ocupa todo el ancho y los íconos van debajo, en cualquier tamaño de pantalla.
 - Los cambios del admin (carrusel, banners, footer, About, WhatsApp, envíos, textos legales, productos, categorías, talles) llegan a las pestañas públicas ya abiertas: se revalidan al volver a la pestaña (cada 60 s como máximo) y el contenido del sitio también por Realtime. Ya no hace falta F5.

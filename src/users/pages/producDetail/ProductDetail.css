@@ -515,7 +515,8 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 2px solid #e5e5e5;
+  /* Oscuro y semitransparente: se distingue sobre el fondo blanco aunque el color sea blanco o muy claro. */
+  border: 1px solid rgba(0, 0, 0, 0.35);
   cursor: pointer;
   transition: all 0.2s;
   display: inline-flex;
@@ -523,10 +524,10 @@
   box-sizing: border-box;
 }
 
-.variant__color-circle:hover        { transform: scale(1.1); border-color: rgba(0, 0, 0, 0.4); }
-.variant__color-circle--selected    { border-color: transparent; transform: scale(1.1); box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0, 0, 0, 0.8); }
+.variant__color-circle:hover        { transform: scale(1.1); border-color: rgba(0, 0, 0, 0.6); }
+.variant__color-circle--selected    { transform: scale(1.1); box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0, 0, 0, 0.8); }
 .variant__color-circle--unavailable { opacity: 0.35; cursor: not-allowed; }
-.variant__color-circle--unavailable:hover { transform: none; border-color: #e5e5e5; }
+.variant__color-circle--unavailable:hover { transform: none; border-color: rgba(0, 0, 0, 0.35); }
 
 /* Guía de talles */
 .size-guide-btn {

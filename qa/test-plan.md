@@ -374,7 +374,7 @@ Resultado: ok (post-fix del footer). Sin overflow en ningún breakpoint. Modal: 
 ```
 
 ```
-ID: TC-PROD-14
+ID: TC-PROD-14 — DEPRECATED (2026-11-03: un "Activo" sin stock ya no se puede guardar; ver TC-PROD-41)
 Caso: Guardar producto "Activo" sin stock pide confirmación en vez de bloquear
 Tipo: happy / regression
 Pre-condición: sesión admin, `/admin/products`.
@@ -387,7 +387,7 @@ Esperado: se abre el modal de confirmación (no el bloqueo antiguo); tras confir
           con badge Stock "0" (out) + Estado "Activo".
 Resultado: no probado
 
-ID: TC-PROD-15
+ID: TC-PROD-15 — DEPRECATED (2026-11-03: se quitó la confirmación de "sin stock")
 Caso: Cancelar la confirmación de "sin stock" no guarda el producto
 Tipo: edge
 Pre-condición: igual a TC-PROD-14.
@@ -401,8 +401,8 @@ Resultado: no probado
 ID: TC-PROD-16
 Caso: Producto sin stock (activo) se muestra en la tienda marcado "Sin stock" y no se puede comprar
 Tipo: happy / edge
-Pre-condición: producto activo con stock 0 (creado en TC-PROD-14); variante equivalente
-  con una talla en 0 y otra con stock.
+Pre-condición: producto activo que quedó con stock 0 por compras (desde 2026-11-03 el admin
+  ya no puede guardarlo así); variante equivalente con una talla en 0 y otra con stock.
 Pasos:
   1. /products y / (home, si el producto está destacado): ubicar la card del producto.
   2. Abrir /product/:id directo.
@@ -426,6 +426,129 @@ Pasos:
 Esperado: se guarda sin confirmación; el producto no aparece en ningún listado
           público y /product/:id muestra "Producto no disponible".
 Resultado: no probado
+```
+
+```
+ID: TC-PROD-35
+Caso: Error de validación visible aunque el admin esté abajo del formulario
+Tipo: failure / a11y
+Pre-condición: admin logueado, Editar Producto abierto.
+Pasos:
+  1. En Datos Básicos, poner "0" en "En transferencia ($)".
+  2. Bajar hasta las imágenes (el campo queda fuera de vista).
+  3. Tocar "Ver vista previa".
+Esperado: el panel sube solo hasta "En transferencia", lo marca en rojo, muestra el
+          mensaje y deja el cursor en el campo. Punto rojo solo en "Datos Básicos".
+          El encabezado del modal ("Editar Producto") sigue visible.
+Resultado: ok (2026-11-03, Chrome desktop 1366px, Playwright)
+```
+
+```
+ID: TC-PROD-36
+Caso: Error de la guía de talles marca la pestaña Variantes
+Tipo: failure
+Pre-condición: admin logueado, Editar Producto abierto con datos básicos válidos.
+Pasos:
+  1. En Variantes > Guía de talles, dejar la guía en un estado inválido (ej: una fila con valores cargados pero sin nombre de medida).
+  2. Volver a Datos Básicos y tocar "Ver vista previa".
+Esperado: pasa a Variantes, se desplaza hasta el mensaje de la guía (en rojo) y el punto
+          rojo aparece en "Variantes" (no en "Datos Básicos"). Al editar la guía el error desaparece.
+Resultado: ok (2026-11-03, Chrome desktop 1366px, Playwright)
+```
+
+```
+ID: TC-PROD-37
+Caso: Activo sin categoría no avanza a la vista previa
+Tipo: failure
+Pre-condición: admin logueado, Nuevo Producto con nombre y precio, Estado "Activo".
+Pasos:
+  1. Tocar "Ver vista previa".
+Esperado: queda en Datos Básicos, "Categoría" en rojo con "Elegí una categoría: es obligatoria
+          para un producto Activo." Punto rojo en Datos Básicos. Al elegir una, el error se borra.
+Resultado: ok (2026-11-03, Chrome desktop, Playwright)
+```
+
+```
+ID: TC-PROD-38
+Caso: Activo sin foto no avanza
+Tipo: failure
+Pre-condición: TC-PROD-37 con categoría elegida.
+Pasos:
+  1. Tocar "Ver vista previa".
+  2. Agregar una URL de imagen.
+Esperado: 1) error "Agregá al menos una foto…" debajo de las imágenes. 2) el error se borra al cargarla.
+Resultado: ok (2026-11-03, Playwright)
+```
+
+```
+ID: TC-PROD-39
+Caso: Activo sin color lleva a Variantes
+Tipo: failure
+Pre-condición: TC-PROD-38 con foto.
+Pasos:
+  1. Tocar "Ver vista previa".
+Esperado: pasa a Variantes, error "Elegí al menos un color…" dentro de la tarjeta Color,
+          punto rojo en Variantes.
+Resultado: ok (2026-11-03, Playwright)
+```
+
+```
+ID: TC-PROD-40
+Caso: Activo sin talle
+Tipo: failure
+Pre-condición: TC-PROD-39 con un color elegido.
+Pasos:
+  1. Tocar "Ver vista previa".
+Esperado: error "Agregá al menos un talle…" dentro de la tarjeta Talle.
+Resultado: ok (2026-11-03, Playwright)
+```
+
+```
+ID: TC-PROD-41
+Caso: Activo con talle pero sin stock
+Tipo: edge
+Pre-condición: TC-PROD-40 con el talle "M" agregado y stock 0.
+Pasos:
+  1. Tocar "Ver vista previa".
+  2. Cargar stock 3 en el talle M y volver a tocar "Ver vista previa".
+Esperado: 1) error "Cargá el stock de al menos un talle…". 2) abre la vista previa.
+Resultado: ok (2026-11-03, Playwright; no se confirmó el guardado)
+```
+
+```
+ID: TC-PROD-42
+Caso: Inactivo (borrador) solo pide nombre y precio
+Tipo: happy
+Pre-condición: Nuevo Producto.
+Pasos:
+  1. Cargar nombre y precio, Estado "Inactivo" (debajo dice "Borrador: no se muestra en la tienda…").
+  2. Tocar "Ver vista previa".
+Esperado: abre la vista previa directo, sin errores ni ventana "Faltan datos".
+Resultado: ok (2026-11-03, Playwright; no se confirmó el guardado)
+```
+
+```
+ID: TC-PROD-43
+Caso: Editar un producto activo de antes de la regla al que le falta algo
+Tipo: regression
+Pre-condición: producto activo existente sin color o sin talle (al 2026-11-03 hay 7, ej. "Zapatillas").
+Pasos:
+  1. Editarlo y tocar "Ver vista previa" sin completar nada.
+  2. Pasarlo a "Inactivo" y volver a intentar.
+Esperado: 1) frena en el primer dato faltante. 2) avanza (borrador).
+Resultado: no probado
+```
+
+```
+ID: TC-PROD-44
+Caso: El backend rechaza un Activo incompleto aunque se saltee el formulario
+Tipo: security
+Pre-condición: token de admin.
+Pasos:
+  1. PUT /api/products/:id con { status: "active" } sobre un borrador sin categoría.
+Esperado: 400 PRODUCT_INCOMPLETE, mensaje del dato que falta, y el producto sigue "Inactivo".
+Resultado: ok por test automático (BACK test/sizes.test.js + qa/unit/productPublishing.test.js);
+           el test contra base real (real-db.test.js) no se corrió.
 ```
 
 ```
