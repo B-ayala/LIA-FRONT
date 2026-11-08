@@ -8,6 +8,8 @@ interface CatalogFilterPanelProps {
   facets: CatalogFacets;
   filters: CatalogFilters;
   onChange: (update: FiltersUpdate) => void;
+  /** Muestra solo un grupo (los desplegables de desktop ya traen su propio título). */
+  only?: 'sizes' | 'colors';
 }
 
 interface ChipGroupProps {
@@ -52,9 +54,9 @@ const renderColorLabel = (value: string) => {
 const renderSizeLabel = (value: string) => value;
 
 /** Chips de talle y color. Si un grupo no tiene opciones, no se muestra. */
-const CatalogFilterPanel = ({ facets, filters, onChange }: CatalogFilterPanelProps) => (
+const CatalogFilterPanel = ({ facets, filters, onChange, only }: CatalogFilterPanelProps) => (
   <div className="catalog-filter-panel">
-    {facets.sizes.length > 0 && (
+    {facets.sizes.length > 0 && only !== 'colors' && (
       <ChipGroup
         id="catalog-filter-size"
         title="Talle"
@@ -64,7 +66,7 @@ const CatalogFilterPanel = ({ facets, filters, onChange }: CatalogFilterPanelPro
         renderLabel={renderSizeLabel}
       />
     )}
-    {facets.colors.length > 0 && (
+    {facets.colors.length > 0 && only !== 'sizes' && (
       <ChipGroup
         id="catalog-filter-color"
         title="Color"

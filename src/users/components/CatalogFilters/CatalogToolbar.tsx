@@ -12,7 +12,7 @@ import {
   type FiltersUpdate,
 } from '../../../utils/catalogFilters';
 import ActiveFilterChips from './ActiveFilterChips';
-import CatalogFilterPanel from './CatalogFilterPanel';
+import DesktopFilterBar from './DesktopFilterBar';
 import './CatalogFilters.css';
 
 // MUI solo se descarga si alguien abre el bottom sheet en mobile.
@@ -49,6 +49,7 @@ const CatalogToolbar = ({ facets, filters, onChange, loading, resultCount, hasMo
   return (
     <section className="catalog-toolbar" aria-label="Ordenar y filtrar productos" aria-busy={loading}>
       <div className="catalog-toolbar__bar">
+        {showFilters && isDesktop && <DesktopFilterBar facets={facets} filters={filters} onChange={onChange} />}
         <div className="catalog-sort">
           <label className="catalog-sort__label" htmlFor="catalog-sort">Ordenar por</label>
           <select
@@ -81,7 +82,6 @@ const CatalogToolbar = ({ facets, filters, onChange, loading, resultCount, hasMo
         )}
       </div>
       <div className="catalog-toolbar__progress" data-active={loading} aria-hidden="true" />
-      {showFilters && isDesktop && <CatalogFilterPanel facets={facets} filters={filters} onChange={onChange} />}
       <ActiveFilterChips filters={filters} onChange={onChange} onClear={clearFilters} />
       {drawerMounted && !isDesktop && (
         <Suspense fallback={null}>

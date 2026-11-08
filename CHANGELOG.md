@@ -6,6 +6,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 ## [Unreleased]
 
 ### Changed
+- Catálogo (desktop): los filtros de talle y color pasan a una fila compacta junto a "Ordenar por", con desplegables animados (fade + deslizamiento, contador de seleccionados, cierre con Escape o clic afuera). Se desactivan las animaciones con "reducir movimiento". En mobile no cambia (bottom sheet).
 - Checkout: rediseño visual de los pasos Entrega y Pago, el resumen y la pantalla de resultado. Opciones de pago y entrega como tarjetas con selección marcada, stepper con tramos completados, títulos y montos con jerarquía tipográfica, botón principal con sombra y elevación, campos de 52 px, y animaciones cortas de entrada (pasos, avisos, errores, resumen y resultado) que se desactivan con "reducir movimiento".
 - Checkout: ya no pide ni muestra los términos y condiciones; se aceptan solo al crear la cuenta. El backend dejó de responder 409 `TERMS_NOT_ACCEPTED` al comprar y solo registra la constancia de compra si la cuenta ya había aceptado la versión vigente.
 
