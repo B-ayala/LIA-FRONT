@@ -167,6 +167,34 @@ test.describe('Precio con transferencia en el checkout', () => {
     });
   });
 
+  test('si el intento ya estaba cerrado (409 CHECKOUT_ATTEMPT_CLOSED) el reintento usa otra Idempotency-Key', async ({ page }) => {
+    await mockSession(page);
+    await seedCart(page);
+    const keys: Array<string | undefined> = [];
+    await page.route('**/api/orders/transfer', (route) => {
+      keys.push(route.request().headers()['idempotency-key']);
+      return keys.length === 1
+        ? fulfillJson(route, 409, {
+          success: false,
+          code: 'CHECKOUT_ATTEMPT_CLOSED',
+          message: 'Esta compra ya fue procesada. Revisala en "Mis compras" o iniciá una nueva desde el carrito.',
+        })
+        : fulfillJson(route, 201, { success: true, order_ids: ['o-1'], order_number: 7 });
+    });
+
+    await goToPaymentStep(page);
+    await chooseTransfer(page);
+    await page.locator('.checkout-step__actions button').first().click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Esta compra ya fue procesada' })).toBeVisible();
+
+    await page.locator('.checkout-step__actions button').first().click();
+    await expect(page.getByText('Pedido creado')).toBeVisible();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBeTruthy();
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
   test('si el precio cambió (409 PRICE_CHANGED) avisa y vuelve a pedir los precios', async ({ page }) => {
     await mockSession(page);
     const fetches = await seedCart(page);

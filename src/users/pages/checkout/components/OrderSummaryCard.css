@@ -60,6 +60,12 @@
 
 .order-summary--expanded .order-summary__body {
   display: block;
+  animation: order-summary-open 240ms var(--transition-curve) both;
+}
+
+@keyframes order-summary-open {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
 }
 
 .order-summary__items {
@@ -110,8 +116,8 @@
 
 .order-summary__item-name {
   font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.35;
+  font-weight: 500;
+  line-height: 1.4;
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }
@@ -165,16 +171,18 @@
 .order-summary__row--total {
   align-items: baseline;
   margin-top: var(--space-2);
-  padding-top: var(--space-3);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--color-border-soft);
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-weight: 600;
-  color: var(--color-ink-muted);
+  color: var(--color-ink);
 }
 
 .order-summary__row--total dd {
-  font-size: 1.5rem;
+  font-size: 1.625rem;
   font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 
 /* Desktop: siempre abierta (el sticky lo aplica la columna en Checkout.css). */
@@ -193,6 +201,8 @@
     white-space: normal;
     margin-bottom: var(--space-2);
     font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--color-ink);
   }
 
@@ -203,5 +213,15 @@
   .order-summary__body {
     display: block;
     padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-summary__chevron {
+    transition: none;
+  }
+
+  .order-summary--expanded .order-summary__body {
+    animation: none;
   }
 }

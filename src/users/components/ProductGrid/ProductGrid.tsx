@@ -11,6 +11,8 @@ interface ProductGridProps {
   limit?: number;
   loading?: boolean;
   skeletonCount?: number;
+  /** Las cards nuevas aparecen con un fade corto; las ya montadas no se re-animan. */
+  reveal?: boolean;
 }
 
 const ProductGrid: React.FC<ProductGridProps> = ({
@@ -19,6 +21,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   limit,
   loading = false,
   skeletonCount = 6,
+  reveal = false,
 }) => {
   const [cardOptions, setCardOptions] = useState<ProductCardOption[]>([]);
 
@@ -46,7 +49,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   const displayedProducts = limit ? products.slice(0, limit) : products;
 
   return (
-    <div className="product-grid">
+    <div className={`product-grid${reveal ? ' product-grid--reveal' : ''}`}>
       {displayedProducts.map((product) => (
         <ProductCard
           key={product.id}

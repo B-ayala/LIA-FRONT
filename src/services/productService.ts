@@ -7,6 +7,8 @@ import { getProductStockFromVariants, sanitizeProductVariants } from '../utils/p
 import { extractCloudinaryPublicId } from '../utils/cloudinary';
 import { cleanText, normalizeCategory } from '../utils/formatters';
 import { createCachedFetcher } from '../utils/createCachedFetcher';
+import { announceCatalogChanged } from './catalogService';
+import { loadCategoriesTree } from './categoryTree';
 import { invalidateCarouselCaches } from '../utils/carouselCacheBus';
 import { parseBannerDesign, type BannerDesign } from '../utils/carouselBanner';
 import { parseProductCardOptions } from '../utils/productCardOptions';
@@ -165,32 +167,14 @@ export interface Category {
   level: number;
 }
 
-// Fetch full category tree from the categories table
-const fetchCategoriesTreeFromDb = async (): Promise<Category[]> => {
-  const { data, error } = await supabase
-    .from('categories')
-    .select('id, name, slug, parent_id, level')
-    .order('level', { ascending: true })
-    .order('name', { ascending: true });
-
-  if (error) {
-    // Table may not exist yet — return empty silently
-    console.warn('fetchCategoriesTree:', error.message);
+// El árbol lo piden el NavBar (en todas las páginas públicas), el catálogo y el modal de producto
+// del admin; la caché vive en categoryTree.ts. Acá un error se traduce a árbol vacío para que esas
+// pantallas no se rompan (el catálogo usa loadCategoriesTree, que sí rechaza). El vacío no se cachea.
+export const fetchCategoriesTree = (): Promise<Category[]> =>
+  loadCategoriesTree().catch((error: unknown) => {
+    console.warn('fetchCategoriesTree:', error instanceof Error ? error.message : error);
     return [];
-  }
-
-  // El nombre es la clave de match con productos.category (filtro de catálogo y
-  // navbar): se normaliza en origen para que ambos lados comparen texto limpio.
-  return ((data ?? []) as Category[]).map((c) => ({ ...c, name: normalizeCategory(c.name) }));
-};
-
-// El árbol de categorías lo piden el NavBar (en todas las páginas públicas), el
-// catálogo y el modal de producto del admin: sin caché se repetía el mismo
-// request en cada mount. Las mutadoras de abajo invalidan, así que el admin
-// nunca lee un árbol viejo después de crear o borrar una categoría.
-const categoriesTreeCache = createCachedFetcher(fetchCategoriesTreeFromDb, CONFIG_CACHE_TTL_MS);
-
-export const fetchCategoriesTree = (): Promise<Category[]> => categoriesTreeCache.load();
+  });
 
 // Create a new category (or subcategory if parentId is provided)
 export const createCategory = async (
@@ -210,7 +194,7 @@ export const createCategory = async (
     .select('id, name, slug, parent_id, level')
     .single();
   if (error) throw new Error(error.message);
-  categoriesTreeCache.invalidate();
+  announceCatalogChanged();
   return data as Category;
 };
 
@@ -221,7 +205,7 @@ export const deleteCategory = async (id: string): Promise<void> => {
     .delete()
     .eq('id', id);
   if (error) throw new Error(error.message);
-  categoriesTreeCache.invalidate();
+  announceCatalogChanged();
 };
 
 // Fetch level-1 category names (used by NavBar dropdown)
@@ -296,7 +280,7 @@ export const toggleProductFeatured = async (id: string, featured: boolean) => {
     console.error('Toggle featured error:', error);
     throw error;
   }
-  adminProductsCache.invalidate();
+  invalidateProductListCaches();
 };
 
 // ── Admin: lista de productos ────────────────────────────────────────────────
@@ -337,68 +321,16 @@ const ADMIN_PRODUCTS_CACHE_TTL_MS = 30 * 1000;
 
 const adminProductsCache = createCachedFetcher(() => fetchProducts(false), ADMIN_PRODUCTS_CACHE_TTL_MS);
 
+// Una mutación de producto (ya confirmada por el backend) deja viejas la lista del admin y el catálogo
+// público: el de esta pestaña y el de las demás, que se avisan por BroadcastChannel.
+const invalidateProductListCaches = () => {
+  adminProductsCache.invalidate();
+  announceCatalogChanged();
+};
+
 export const fetchAdminProducts = (options?: { force?: boolean }) => {
   if (options?.force) adminProductsCache.invalidate();
   return adminProductsCache.load();
-};
-
-// ── Catálogo público paginado ────────────────────────────────────────────────
-
-export const CATALOG_PAGE_SIZE = 24;
-
-export interface CatalogPage {
-  rows: Record<string, unknown>[];
-  hasMore: boolean;
-}
-
-// Caracteres con significado en la sintaxis de filtros de PostgREST (.or) y comodines de LIKE.
-const CATEGORY_FILTER_RESERVED_CHARS = /[,()%*"\\]/g;
-
-// ilike sin comodines = igualdad case-insensitive: el filtro del catálogo siempre
-// comparó en minúsculas (ver Products.tsx), así tolera categorías cargadas con otro casing.
-const buildCategoryFilter = (names: string[]): string =>
-  names
-    .map((name) => name.replace(CATEGORY_FILTER_RESERVED_CHARS, ' ').trim())
-    .filter(Boolean)
-    .map((name) => `category.ilike."${name}"`)
-    .join(',');
-
-interface CatalogPageOptions {
-  offset?: number;
-  limit?: number;
-  /** Nombres de categoría (la elegida + descendientes). Vacío/undefined = todas. */
-  categoryNames?: string[];
-}
-
-// Fetch para el catálogo público (/products), paginado en el server. select()
-// acotado a lo que ProductGrid/ProductCard renderizan + `category`. Pide limit+1 filas
-// para saber si hay otra página sin un count aparte. El orden incluye `id` como
-// desempate: con created_at repetidos, range() podía duplicar u omitir filas entre páginas.
-export const fetchCatalogProductsPage = async (options: CatalogPageOptions = {}): Promise<CatalogPage> => {
-  const { offset = 0, limit = CATALOG_PAGE_SIZE, categoryNames } = options;
-
-  let query = supabase
-    .from('productos')
-    .select('id, name, price, original_price, transfer_price, image_url, images, category, discount, stock, hover_image_enabled, card_options, variants')
-    .eq('status', 'active')
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .range(offset, offset + limit);
-
-  const categoryFilter = categoryNames ? buildCategoryFilter(categoryNames) : '';
-  if (categoryFilter) {
-    query = query.or(categoryFilter);
-  }
-
-  const { data, error } = await query;
-
-  if (error) {
-    console.error('Fetch catalog products error:', error);
-    throw error;
-  }
-
-  const rows = (data ?? []) as Record<string, unknown>[];
-  return { rows: rows.slice(0, limit), hasMore: rows.length > limit };
 };
 
 /** @deprecated Use fetchAdminProducts() instead */
@@ -579,7 +511,7 @@ export const createProduct = async (
     throw new Error(productApiErrorMessage(error, 'Failed to create product'));
   }
 
-  adminProductsCache.invalidate();
+  invalidateProductListCaches();
   return response.json();
 };
 
@@ -623,7 +555,7 @@ export const updateProduct = async (
     throw new Error(productApiErrorMessage(error, 'Failed to update product'));
   }
 
-  adminProductsCache.invalidate();
+  invalidateProductListCaches();
   return response.json();
 };
 
@@ -639,7 +571,7 @@ export const deleteProduct = async (id: string, token: string) => {
     throw new Error(error.message || 'Failed to delete product');
   }
 
-  adminProductsCache.invalidate();
+  invalidateProductListCaches();
   return response.json();
 };
 

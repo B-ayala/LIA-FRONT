@@ -11,6 +11,12 @@
   color: var(--color-ink);
   font-size: 0.875rem;
   line-height: 1.5;
+  animation: checkout-notice-in 260ms var(--transition-curve) both;
+}
+
+@keyframes checkout-notice-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
 }
 
 .checkout-notice__icon {
@@ -98,6 +104,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .checkout-notice,
   .checkout-notice--progress .checkout-notice__icon {
     animation: none;
   }

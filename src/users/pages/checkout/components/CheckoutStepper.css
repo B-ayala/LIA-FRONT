@@ -30,8 +30,15 @@
   top: 19px;
   right: calc(50% + 24px);
   left: calc(-50% + 24px);
-  height: 1px;
-  background: var(--color-border-input);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-border-soft);
+  transition: background-color var(--transition-base) var(--transition-ease);
+}
+
+/* El tramo que ya se recorrió se pinta completo. */
+.checkout-stepper__item--done + .checkout-stepper__item::before {
+  background: var(--color-ink);
 }
 
 .checkout-stepper__circle {
@@ -44,6 +51,10 @@
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--color-ink-subtle);
+  transition: background-color var(--transition-base) var(--transition-ease),
+    border-color var(--transition-base) var(--transition-ease),
+    color var(--transition-base) var(--transition-ease),
+    box-shadow var(--transition-base) var(--transition-ease);
 }
 
 .checkout-stepper__item--done .checkout-stepper__circle {
@@ -55,12 +66,22 @@
 .checkout-stepper__item--current .checkout-stepper__circle {
   border: 2px solid var(--color-ink);
   color: var(--color-ink);
+  box-shadow: 0 0 0 4px var(--color-surface-muted);
+  animation: checkout-stepper-pop 320ms var(--transition-curve) both;
+}
+
+@keyframes checkout-stepper-pop {
+  from { transform: scale(0.85); }
+  60% { transform: scale(1.06); }
+  to { transform: scale(1); }
 }
 
 .checkout-stepper__label {
   font-size: 0.8125rem;
+  letter-spacing: 0.01em;
   color: var(--color-ink-subtle);
   text-align: center;
+  transition: color var(--transition-base) var(--transition-ease);
 }
 
 .checkout-stepper__item--done .checkout-stepper__label,
@@ -75,5 +96,17 @@
 @media (min-width: 768px) {
   .checkout-stepper__label {
     font-size: 0.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkout-stepper__item::before,
+  .checkout-stepper__circle,
+  .checkout-stepper__label {
+    transition: none;
+  }
+
+  .checkout-stepper__item--current .checkout-stepper__circle {
+    animation: none;
   }
 }

@@ -85,75 +85,26 @@ test.describe('Registro', () => {
 });
 
 test.describe('Pago', () => {
-  test('cuenta sin aceptar: pide el tilde, lo registra y recién después crea el pedido', async ({ page }) => {
-    const calls: string[] = [];
+  test('el checkout no pide ni muestra términos: se aceptan solo al crear la cuenta', async ({ page }) => {
+    let termsCalls = 0;
     await mockSession(page, USER);
     await seedCart(page);
-    await page.route('**/api/terms/status', (route) =>
-      fulfillJson(route, 200, { success: true, currentVersion: CURRENT_VERSION, accepted: false }));
-    await page.route('**/api/terms/accept', (route) => {
-      calls.push(`accept ${route.request().postData()}`);
-      return fulfillJson(route, 201, { success: true, accepted: true });
-    });
-    await page.route('**/api/orders/transfer', (route) => {
-      calls.push('transfer');
-      return fulfillJson(route, 201, { success: true, order_ids: ['o1'], order_number: 5 });
-    });
+    await page.route('**/api/terms/**', (route) => { termsCalls += 1; return fulfillJson(route, 200, {}); });
+    await page.route('**/api/orders/transfer', (route) => fulfillJson(route, 201, { success: true, order_ids: ['o1'], order_number: 5 }));
 
     await goToPaymentStep(page);
     await page.getByText('Transferencia por alias').click();
-    const cta = page.locator('.checkout-step__actions button').first();
-    await expect(cta).toBeDisabled();
-    await expect(page.getByText('Aceptá los términos y condiciones para continuar.')).toBeVisible();
-
-    await page.getByRole('checkbox', { name: /acepto los términos y condiciones \(versión/i }).check();
-    await expect(cta).toBeEnabled();
-    await cta.click();
-
-    await expect.poll(() => calls.length).toBe(2);
-    expect(calls[0]).toBe(`accept {"termsVersion":"${CURRENT_VERSION}"}`);
-    expect(calls[1]).toBe('transfer');
-  });
-
-  test('cuenta que ya aceptó: aviso fijo con la versión, sin tilde, y no vuelve a registrar', async ({ page }) => {
-    let accepts = 0;
-    await mockSession(page, USER);
-    await seedCart(page);
-    await page.route('**/api/terms/status', (route) =>
-      fulfillJson(route, 200, { success: true, currentVersion: CURRENT_VERSION, accepted: true }));
-    await page.route('**/api/terms/accept', (route) => { accepts += 1; return fulfillJson(route, 201, {}); });
-    await page.route('**/api/orders/transfer', (route) => fulfillJson(route, 201, { success: true, order_ids: ['o1'] }));
-
-    await goToPaymentStep(page);
-    await page.getByText('Transferencia por alias').click();
-    await expect(page.getByText(`Al pagar aceptás los Términos y condiciones (versión ${CURRENT_VERSION})`)).toBeVisible();
     await expect(page.getByRole('checkbox')).toHaveCount(0);
+    // El link del pie de página es legítimo: se acota al contenido del checkout.
+    const checkoutPage = page.locator('.checkout-page');
+    await expect(checkoutPage).toBeVisible();
+    await expect(checkoutPage.getByText(/términos y condiciones/i)).toHaveCount(0);
 
     const cta = page.locator('.checkout-step__actions button').first();
     await expect(cta).toBeEnabled();
     await cta.click();
     await expect(page.getByText(/pedido/i).first()).toBeVisible();
-    expect(accepts).toBe(0);
-  });
-
-  test('si los términos cambiaron mientras tanto: avisa, pide aceptar de nuevo y no crea el pedido', async ({ page }) => {
-    let orders = 0;
-    await mockSession(page, USER);
-    await seedCart(page);
-    await page.route('**/api/terms/status', (route) =>
-      fulfillJson(route, 200, { success: true, currentVersion: CURRENT_VERSION, accepted: false }));
-    await page.route('**/api/terms/accept', (route) =>
-      fulfillJson(route, 409, { success: false, code: 'TERMS_VERSION_OUTDATED', message: 'cambiaron', currentVersion: '2026-11-02' }));
-    await page.route('**/api/orders/transfer', (route) => { orders += 1; return fulfillJson(route, 201, {}); });
-
-    await goToPaymentStep(page);
-    await page.getByText('Transferencia por alias').click();
-    await page.getByRole('checkbox').check();
-    await page.locator('.checkout-step__actions button').first().click();
-
-    await expect(page.getByRole('alert')).toContainText('cambiaron');
-    await expect(page.getByRole('checkbox', { name: /versión 2026-11-02/ })).not.toBeChecked();
-    expect(orders).toBe(0);
+    expect(termsCalls).toBe(0);
   });
 });
 

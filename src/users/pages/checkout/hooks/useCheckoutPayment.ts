@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { CheckoutItem } from '../../../../store/cartStore';
 import { extractErrorMessage } from '../../../../utils/errorMessage';
 import {
+  CheckoutAttemptClosedError,
   CheckoutPriceChangedError,
   CheckoutStockError,
   createOrder,
@@ -34,8 +35,6 @@ interface CheckoutPaymentInput {
   onTransferCreated: (orderIds: string[]) => void;
   /** El backend rechazó el pedido por stock/talle o por un precio cambiado: conviene recargar precio y stock. */
   onStockError: () => void;
-  /** Deja constancia de la aceptación de los términos antes de crear el pedido (lanza si no se pudo). */
-  ensureTermsAccepted: () => Promise<void>;
 }
 
 export interface TransferCreated {
@@ -82,7 +81,7 @@ const buildLastOrder = (items: CheckoutItem[], totals: CheckoutTotals, isDirect:
 /** Envío del pedido (transferencia o Mercado Pago) con idempotencia y protecciones anti doble envío. */
 export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment => {
   const {
-    items, isDirectPurchase, shipping, payment, totals, submitBlocked, onTransferCreated, onStockError, ensureTermsAccepted,
+    items, isDirectPurchase, shipping, payment, totals, submitBlocked, onTransferCreated, onStockError,
   } = input;
   const [submitting, setSubmitting] = useState(false);
   const [mpError, setMpError] = useState('');
@@ -137,6 +136,8 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
     // Recarga precios: el resumen muestra el total nuevo y el aviso "Actualizamos precios".
     // El intento siguiente lleva otro total, así que usa otra Idempotency-Key.
     if (err instanceof CheckoutPriceChangedError) onStockError();
+    // El backend cerró este intento: con la misma key un reintento vuelve a dar 409, así que el próximo usa otra.
+    if (err instanceof CheckoutAttemptClosedError) idempotency.reset();
     setMpError(extractErrorMessage(err, fallback));
   };
 
@@ -146,7 +147,6 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
     inFlightRef.current = true;
     setSubmitting(true);
     try {
-      await ensureTermsAccepted();
       // La key se conserva tras el éxito: un reenvío accidental devuelve la misma venta.
       const orderIds = await createOrder({ ...orderBase, paymentMethod: 'transfer' }, idempotencyKeyFor('transfer'));
       const whatsappUrl = buildWhatsAppUrl(buildWhatsAppMessage(items, shipping, totals));
@@ -189,7 +189,6 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
     setSubmitting(true);
     setMpError('');
     try {
-      await ensureTermsAccepted();
       // La key NO se descarta tras el éxito: si la redirección se traba y el usuario reintenta,
       // el backend devuelve la misma preferencia en vez de reservar stock otra vez.
       const { init_point, order_ids } = await createMpPreference(orderBase, idempotencyKeyFor('mp'));

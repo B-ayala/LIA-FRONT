@@ -67,3 +67,34 @@
     padding: 12px 0;
   }
 }
+
+/* Aparición de cards nuevas (solo opacity/transform). Al montar una card corre su
+   animación una vez; las que ya estaban en el DOM no se re-animan al "Ver más". */
+.product-grid--reveal > * {
+  animation: product-card-reveal var(--transition-fast) var(--transition-curve) backwards;
+}
+
+.product-grid--reveal > :nth-child(2) { animation-delay: 30ms; }
+.product-grid--reveal > :nth-child(3) { animation-delay: 60ms; }
+.product-grid--reveal > :nth-child(4) { animation-delay: 90ms; }
+.product-grid--reveal > :nth-child(5) { animation-delay: 120ms; }
+.product-grid--reveal > :nth-child(6) { animation-delay: 150ms; }
+.product-grid--reveal > :nth-child(n + 7) { animation-delay: 180ms; }
+
+@keyframes product-card-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-grid--reveal > * {
+    animation: product-card-fade var(--transition-fast) linear backwards;
+    animation-delay: 0ms;
+  }
+
+  @keyframes product-card-fade {
+    from { opacity: 0; }
+  }
+}

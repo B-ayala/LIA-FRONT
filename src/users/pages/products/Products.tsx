@@ -1,154 +1,83 @@
-import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { useCallback, useRef, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import './Products.css';
 import ProductGrid from '../../components/ProductGrid/ProductGrid';
+import CatalogToolbar from '../../components/CatalogFilters/CatalogToolbar';
+import { CatalogEmptyState, CatalogErrorState, ResultsAnnouncer } from '../../components/CatalogFilters/CatalogStates';
 import SEO from '../../../components/common/SEO/SEO';
-import { fetchCatalogProductsPage, mapDbRowToProduct, fetchCategoriesTree, type Category } from '../../../services/productService';
+import { ALL_CATEGORIES, useCatalogProducts } from './useCatalogProducts';
 import { cleanText } from '../../../utils/formatters';
-import type { Product } from '../../../types/product';
+import {
+  EMPTY_FILTERS,
+  countActiveFilters,
+  describeResults,
+  filtersKey,
+  parseCatalogFilters,
+  writeCatalogFilters,
+  type FiltersUpdate,
+} from '../../../utils/catalogFilters';
 import { useInitialLoadTask } from '../../../components/common/InitialLoad/InitialLoadProvider';
-import { withTimeout } from '../../../utils/withTimeout';
 import { useShippingInfo } from '../../../hooks/useShippingInfo';
-import { useRefetchOnVisible } from '../../../hooks/useRefetchOnVisible';
+import { useScrollIntoViewOnChange } from '../../../hooks/useScrollIntoViewOnChange';
 
-const ALL_CATEGORIES = 'Todos';
 const LOAD_ERROR_MESSAGE = 'No pudimos cargar los productos. Revisá tu conexión y reintentá.';
-
-function getAllDescendantNames(categories: Category[], rootName: string): Set<string> {
-  const root = categories.find(c => c.name.toLowerCase() === rootName.toLowerCase());
-  if (!root) return new Set([rootName.toLowerCase()]);
-
-  const result = new Set<string>();
-  const queue = [root.id];
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    const cat = categories.find(c => c.id === id);
-    if (cat) result.add(cat.name.toLowerCase());
-    for (const child of categories) {
-      if (child.parent_id === id) queue.push(child.id);
-    }
-  }
-  return result;
-}
 
 const Products = () => {
   const { shippingSummary } = useShippingInfo();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [error, setError] = useState<'initial' | 'more' | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  // Descarta respuestas de una categoría anterior si el usuario cambió de filtro en vuelo.
-  const requestIdRef = useRef(0);
-  const productsCountRef = useRef(0);
-  const loadedMoreRef = useRef(false);
-
-  useInitialLoadTask('route', loading);
+  const toolbarAnchorRef = useRef<HTMLDivElement>(null);
 
   const activeCategory = searchParams.get('category') || ALL_CATEGORIES;
   const activeSubcategory = searchParams.get('subcategory') || '';
   const activeSubSub = searchParams.get('subsubcategory') || '';
   const filterBy = cleanText(activeSubSub || activeSubcategory || activeCategory);
 
-  // El árbol de categorías es el que resuelve "categoría + descendientes" a nombres para
-  // el filtro server-side, así que se necesita antes de pedir la primera página.
-  const fetchPage = useCallback(async (offset: number) => {
-    const categoryNames = filterBy === ALL_CATEGORIES
-      ? undefined
-      : [...getAllDescendantNames((await withTimeout(fetchCategoriesTree())) ?? [], filterBy)];
-    const page = await withTimeout(fetchCatalogProductsPage({ offset, categoryNames }));
-    if (!page) throw new Error('timeout');
-    return { items: page.rows.map(mapDbRowToProduct), hasMore: page.hasMore };
-  }, [filterBy]);
+  // Los valores inválidos de la URL se normalizan acá; la key estabiliza la identidad
+  // para que params ajenos (utm, etc.) no disparen otra consulta.
+  const activeFiltersKey = filtersKey(parseCatalogFilters(searchParams));
+  const filters = useMemo(() => parseCatalogFilters(new URLSearchParams(activeFiltersKey)), [activeFiltersKey]);
+  const activeCount = countActiveFilters(filters);
 
-  const loadFirstPage = useCallback(async () => {
-    const requestId = ++requestIdRef.current;
-    setLoading(true);
-    setLoadingMore(false);
-    setError(null);
-    setProducts([]);
-    productsCountRef.current = 0;
-    loadedMoreRef.current = false;
-    try {
-      const page = await fetchPage(0);
-      if (requestId !== requestIdRef.current) return;
-      setProducts(page.items);
-      productsCountRef.current = page.items.length;
-      setHasMore(page.hasMore);
-    } catch {
-      if (requestId !== requestIdRef.current) return;
-      setHasMore(false);
-      setError('initial');
-    } finally {
-      if (requestId === requestIdRef.current) setLoading(false);
-    }
-  }, [fetchPage]);
+  // Solo al cambiar orden/filtros: "Ver más" no toca la URL, así que no mueve el scroll.
+  useScrollIntoViewOnChange(toolbarAnchorRef, activeFiltersKey);
 
-  const loadMore = async () => {
-    if (loadingMore) return;
-    const requestId = ++requestIdRef.current;
-    setLoadingMore(true);
-    setError(null);
-    try {
-      const page = await fetchPage(productsCountRef.current);
-      if (requestId !== requestIdRef.current) return;
-      loadedMoreRef.current = true;
-      setProducts((prev) => {
-        const seen = new Set(prev.map((p) => p.id));
-        const next = [...prev, ...page.items.filter((p) => !seen.has(p.id))];
-        productsCountRef.current = next.length;
-        return next;
-      });
-      setHasMore(page.hasMore);
-    } catch {
-      if (requestId !== requestIdRef.current) return;
-      setError('more');
-    } finally {
-      if (requestId === requestIdRef.current) setLoadingMore(false);
-    }
-  };
+  // Se parte de la URL real del navegador y no del estado de React: con dos toques seguidos
+  // el segundo render puede no haber llegado y el cálculo se haría sobre filtros viejos.
+  const changeFilters = useCallback((update: FiltersUpdate) => {
+    const latest = new URLSearchParams(window.location.search);
+    const next = typeof update === 'function' ? update(parseCatalogFilters(latest)) : update;
+    setSearchParams(writeCatalogFilters(latest, next));
+  }, [setSearchParams]);
+  const clearFilters = () => changeFilters((current) => ({ ...EMPTY_FILTERS, sort: current.sort }));
 
-  useEffect(() => {
-    void loadFirstPage();
-  }, [loadFirstPage]);
-
-  // Al volver a la pestaña se refresca la primera página sin skeleton. Si la
-  // persona ya fue cargando más, se deja la lista como está: reemplazarla
-  // le haría perder el lugar.
-  const refreshFirstPage = useCallback(async () => {
-    if (loadedMoreRef.current || loading) return;
-    const requestId = requestIdRef.current;
-    try {
-      const page = await fetchPage(0);
-      if (requestId !== requestIdRef.current || loadedMoreRef.current) return;
-      setProducts(page.items);
-      productsCountRef.current = page.items.length;
-      setHasMore(page.hasMore);
-    } catch (refreshError) {
-      console.error(refreshError);
-    }
-  }, [fetchPage, loading]);
-  useRefetchOnVisible(() => void refreshFirstPage());
+  const { products, loading, loadingMore, hasMore, error, facets, retry, loadMore } = useCatalogProducts({
+    filterBy,
+    filters,
+    setSearchParams,
+  });
+  useInitialLoadTask('route', loading);
 
   const breadcrumbItems = useMemo(() => {
+    // Al cambiar de categoría se conserva el orden y se sueltan talle/color (dependen de la categoría).
+    const goTo = (category?: string, subcategory?: string) => {
+      const base = new URLSearchParams();
+      if (category) base.set('category', category);
+      if (subcategory) base.set('subcategory', subcategory);
+      setSearchParams((prev) => writeCatalogFilters(base, { ...EMPTY_FILTERS, sort: parseCatalogFilters(prev).sort }));
+    };
     const items: { label: string; onClick?: () => void }[] = [
-      { label: 'Shop', onClick: () => setSearchParams({}) },
+      { label: 'Shop', onClick: () => goTo() },
     ];
     if (activeCategory && activeCategory !== 'Todos') {
       items.push({
         label: activeCategory,
-        onClick: activeSubcategory
-          ? () => setSearchParams({ category: activeCategory })
-          : undefined,
+        onClick: activeSubcategory ? () => goTo(activeCategory) : undefined,
       });
     }
     if (activeSubcategory) {
       items.push({
         label: activeSubcategory,
-        onClick: activeSubSub
-          ? () => setSearchParams({ category: activeCategory, subcategory: activeSubcategory })
-          : undefined,
+        onClick: activeSubSub ? () => goTo(activeCategory, activeSubcategory) : undefined,
       });
     }
     if (activeSubSub) {
@@ -194,23 +123,29 @@ const Products = () => {
           })}
         </nav>
 
+        <div ref={toolbarAnchorRef}>
+          <CatalogToolbar
+            facets={facets}
+            filters={filters}
+            onChange={changeFilters}
+            loading={loading}
+            resultCount={products.length}
+            hasMore={hasMore}
+          />
+        </div>
+        <ResultsAnnouncer message={loading || error === 'initial' ? '' : describeResults(products.length, hasMore)} />
 
         {error === 'initial' ? (
-          <div className="products-state" role="alert">
-            <p className="products-state__text">{LOAD_ERROR_MESSAGE}</p>
-            <button type="button" className="products-more-btn" onClick={() => void loadFirstPage()}>
-              Reintentar
-            </button>
-          </div>
+          <CatalogErrorState message={LOAD_ERROR_MESSAGE} onRetry={retry} />
         ) : !loading && products.length === 0 ? (
-          <p className="products-empty">No hay productos en esta categoría.</p>
+          <CatalogEmptyState filtered={activeCount > 0} onClear={clearFilters} />
         ) : (
           <>
-            <ProductGrid products={products} loading={loading} skeletonCount={8} />
+            <ProductGrid products={products} loading={loading} skeletonCount={8} reveal />
             {!loading && (hasMore || error === 'more') && (
               <div className="products-state">
                 {error === 'more' && (
-                  <p className="products-state__text" role="alert">{LOAD_ERROR_MESSAGE}</p>
+                  <p className="products-state__text products-state__text--enter" role="alert">{LOAD_ERROR_MESSAGE}</p>
                 )}
                 <button
                   type="button"

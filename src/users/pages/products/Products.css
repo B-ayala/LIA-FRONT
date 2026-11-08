@@ -81,8 +81,7 @@
 }
 
 
-.products-loading,
-.products-empty {
+.products-loading {
   color: #888;
   font-size: 1rem;
   margin-top: 2rem;
@@ -132,4 +131,19 @@
 .products-more-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Error de "Ver más": entrada discreta (opacity/transform). */
+.products-state__text--enter {
+  animation: products-state-in 200ms var(--transition-curve) both;
+}
+
+@keyframes products-state-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .products-state__text--enter {
+    animation: none;
+  }
 }

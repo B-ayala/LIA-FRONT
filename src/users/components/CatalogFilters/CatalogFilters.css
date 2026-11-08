@@ -1,0 +1,396 @@
+/* Barra de orden/filtros del catálogo. Mobile first: 320px primero. */
+.catalog-toolbar {
+  margin-bottom: 1.2rem;
+}
+
+.catalog-toolbar__bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.catalog-sort {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.catalog-sort__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-light);
+}
+
+.catalog-sort__select {
+  width: 100%;
+  cursor: pointer;
+  transition: border-color var(--transition-fast) var(--transition-curve);
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 1rem; /* 16px: iOS no hace zoom al enfocar */
+}
+
+.catalog-sort__select:hover {
+  border-color: var(--primary-dark);
+}
+
+.catalog-sort__select:active {
+  background: var(--primary-bg);
+}
+
+.catalog-sort__select:focus-visible,
+.catalog-btn:focus-visible,
+.catalog-chip:focus-visible,
+.catalog-icon-btn:focus-visible {
+  outline: 2px solid var(--primary-accent);
+  outline-offset: 2px;
+}
+
+.catalog-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition-fast) var(--transition-curve), color var(--transition-fast) var(--transition-curve), transform 150ms var(--transition-curve);
+}
+
+.catalog-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.catalog-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.catalog-btn--outline,
+.catalog-btn--ghost {
+  border: 1px solid var(--primary-dark);
+  background: var(--white);
+  color: var(--text-dark); /* primary-dark sobre blanco no llega a 4.5:1 */
+}
+
+.catalog-btn--outline:hover:not(:disabled),
+.catalog-btn--ghost:hover:not(:disabled) {
+  background: var(--primary-bg);
+}
+
+.catalog-btn--primary {
+  border: 1px solid var(--primary-accent);
+  background: var(--primary-accent);
+  color: var(--white);
+}
+
+.catalog-btn--primary:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+/* El contador "(n)" se remonta (key) en cada cambio y hace un pop corto. */
+.catalog-btn__count {
+  display: inline-block;
+  animation: catalog-count-pop 220ms var(--transition-curve);
+}
+
+.catalog-btn__badge {
+  min-width: 1.6rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--white);
+  color: var(--primary-accent);
+  font-size: 0.78rem;
+  line-height: 1.4rem;
+  text-align: center;
+}
+
+.catalog-spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--white);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: catalog-spin 700ms linear infinite;
+}
+
+/* Progreso indeterminado: solo transform/opacity, altura fija (sin saltos). */
+.catalog-toolbar__progress {
+  position: relative;
+  height: 2px;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--transition-fast) var(--transition-curve);
+}
+
+.catalog-toolbar__progress[data-active='true'] {
+  opacity: 1;
+}
+
+.catalog-toolbar__progress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--primary-accent);
+  transform: translateX(-100%);
+}
+
+.catalog-toolbar__progress[data-active='true']::after {
+  animation: catalog-progress 1.1s var(--transition-curve) infinite;
+}
+
+.catalog-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.catalog-filter-group__title {
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dark);
+}
+
+.catalog-filter-group__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.catalog-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  justify-content: center;
+  position: relative;
+  min-width: 44px; /* talles de una letra ("S", "L") quedaban en ~37px de ancho */
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-full);
+  background: var(--white);
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 150ms var(--transition-curve), border-color 150ms var(--transition-curve), transform 150ms var(--transition-curve);
+}
+
+.catalog-chip:hover {
+  border-color: var(--primary-dark);
+}
+
+.catalog-chip:active {
+  transform: scale(0.95);
+}
+
+.catalog-chip[aria-pressed='true'] {
+  border-color: var(--primary-dark);
+  background: var(--primary-bg);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--primary-dark);
+}
+
+.catalog-chip__swatch {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--gray-600); /* contraste ≥ 3:1 también con colores claros (blanco, crema) */
+  border-radius: 50%;
+}
+
+/* Tilde en la esquina: aparece con scale + fade y no mueve el layout. */
+.catalog-chip__check {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--primary-accent);
+  color: var(--white);
+  font-size: 0.7rem;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 150ms var(--transition-curve), transform 200ms var(--transition-curve);
+}
+
+.catalog-chip[aria-pressed='true'] .catalog-chip__check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Bottom sheet (mobile) */
+/* Doble clase: los estilos de MUI (max-height: 100%) se inyectan después y ganarían con una sola. */
+.catalog-drawer__paper.MuiDrawer-paper {
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  max-height: 85dvh;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+.catalog-drawer__handle {
+  flex-shrink: 0;
+  width: 40px;
+  height: 4px;
+  margin: var(--space-2) auto 0;
+  border-radius: var(--radius-full);
+  background: var(--gray-400);
+}
+
+.catalog-drawer__header,
+.catalog-drawer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+}
+
+.catalog-drawer__header {
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.catalog-drawer__footer {
+  border-top: 1px solid var(--gray-200);
+  padding-bottom: calc(0.9rem + env(safe-area-inset-bottom, 0px));
+}
+
+.catalog-drawer__footer .catalog-btn {
+  flex: 1;
+}
+
+.catalog-drawer__title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.catalog-drawer__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+}
+
+.catalog-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  color: var(--text-dark);
+  font-size: 1.3rem;
+  cursor: pointer;
+  transition: opacity var(--transition-fast) var(--transition-curve);
+}
+
+.catalog-icon-btn:hover {
+  opacity: 0.7;
+}
+
+.catalog-icon-btn:active {
+  transform: scale(0.92);
+}
+
+@keyframes catalog-count-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@keyframes catalog-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes catalog-progress {
+  to { transform: translateX(100%); }
+}
+
+@media (min-width: 768px) {
+  .catalog-toolbar__bar {
+    justify-content: space-between;
+    flex-direction: row-reverse;
+  }
+
+  .catalog-sort {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .catalog-sort__select {
+    width: auto;
+    min-width: 180px;
+  }
+
+  .catalog-filter-panel {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 1.5rem 3rem;
+    margin-top: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-btn,
+  .catalog-chip,
+  .catalog-chip__check,
+  .catalog-sort__select,
+  .catalog-icon-btn {
+    transition: opacity 100ms linear;
+  }
+
+  .catalog-btn:active:not(:disabled),
+  .catalog-chip:active,
+  .catalog-icon-btn:active {
+    transform: none;
+  }
+
+  .catalog-chip__check {
+    transform: none;
+  }
+
+  .catalog-btn__count {
+    animation: none;
+  }
+
+  .catalog-spinner {
+    animation-duration: 1.6s;
+  }
+
+  .catalog-toolbar__progress[data-active='true']::after {
+    transform: none;
+    animation: catalog-progress-pulse 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes catalog-progress-pulse {
+    from { opacity: 0.35; }
+    to { opacity: 1; }
+  }
+}

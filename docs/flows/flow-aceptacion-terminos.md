@@ -22,17 +22,17 @@ Dejar constancia de qué versión de los Términos aceptó cada cuenta, y pedir 
 1. **Registro:** el cliente tilda "Acepto los Términos y la Política de privacidad". El front crea la cuenta con `terms_version` y `terms_accepted_at` en los datos del usuario y envía `POST /api/terms/registration` (constancia con IP).
 2. **Pago, cuenta que ya aceptó la versión vigente:** el paso Pago muestra el aviso "Al pagar aceptás los Términos y condiciones (versión X)". Sin casilla.
 3. **Pago, cuenta que no la aceptó** (cuentas anteriores al tilde del registro, o versión nueva): aparece la casilla. Al pagar, el front llama `POST /api/terms/accept` y recién después crea el pedido.
-4. **Checkout:** el backend verifica la aceptación de la versión vigente y guarda una fila `checkout` con el N° de pedido y la versión que fija el servidor.
+4. **Checkout:** no pide ni muestra términos. Si la cuenta ya aceptó la versión vigente, el backend guarda una fila `checkout` con el N° de pedido y la versión que fija el servidor; si no, la compra sigue igual y no se registra constancia.
 
 ## Caminos alternativos
 - Si el admin publica una versión nueva mientras el cliente está en el paso Pago: `accept` responde 409 `TERMS_VERSION_OUTDATED`; el front avisa, muestra la versión nueva y vuelve a pedir el tilde. No se crea el pedido.
-- Si el cliente veía el aviso fijo y la versión cambió: el checkout responde 409 `TERMS_NOT_ACCEPTED`; recargar la página muestra la casilla.
+- Si la versión cambió después de que la cuenta aceptó: la compra no se bloquea y no queda constancia `checkout` de la versión nueva.
 - Si falla `POST /api/terms/registration`: el registro sigue (es solo evidencia).
 
 ## Errores esperados
 - `GET /api/terms/status` falla → el pago queda bloqueado con "No pudimos verificar los términos y condiciones. Recargá la página e intentá de nuevo."
 - `POST /api/terms/accept` con base caída → 500 con mensaje humano; no se crea el pedido.
-- Checkout sin aceptación vigente → 409 `TERMS_NOT_ACCEPTED` con `currentVersion`, sin reservar stock.
+- Checkout sin aceptación vigente → la compra procede (ya no devuelve 409 `TERMS_NOT_ACCEPTED`).
 
 ## Diagrama
 ```mermaid

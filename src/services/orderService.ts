@@ -46,7 +46,16 @@ export class CheckoutPriceChangedError extends Error {
   }
 }
 
+/** El intento (Idempotency-Key) ya terminó (compra pagada, cancelada o vencida): reenviarlo con la misma key vuelve a fallar. */
+export class CheckoutAttemptClosedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CheckoutAttemptClosedError';
+  }
+}
+
 const PRICE_CHANGED_CODE = 'PRICE_CHANGED';
+const ATTEMPT_CLOSED_CODE = 'CHECKOUT_ATTEMPT_CLOSED';
 
 interface OrderErrorBody {
   code?: unknown;
@@ -151,6 +160,7 @@ const buildOrderError = async (res: Response): Promise<Error> => {
   const code = asOptionalString(body.code);
   const productId = asOptionalString(body.productId);
   if (code === PRICE_CHANGED_CODE) return new CheckoutPriceChangedError(message);
+  if (code === ATTEMPT_CLOSED_CODE) return new CheckoutAttemptClosedError(message);
   if (code && productId && STOCK_ERROR_CODES.has(code)) {
     return new CheckoutStockError(message, code as CheckoutStockErrorCode, productId, asOptionalString(body.size));
   }
