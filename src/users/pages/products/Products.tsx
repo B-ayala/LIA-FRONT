@@ -141,7 +141,7 @@ const Products = () => {
           <CatalogEmptyState filtered={activeCount > 0} onClear={clearFilters} />
         ) : (
           <>
-            <ProductGrid products={products} loading={loading} skeletonCount={8} reveal />
+            <ProductGrid products={products} loading={loading} skeletonCount={8} reveal activeColors={filters.colors} />
             {!loading && (hasMore || error === 'more') && (
               <div className="products-state">
                 {error === 'more' && (

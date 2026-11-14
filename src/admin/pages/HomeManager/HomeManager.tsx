@@ -7,7 +7,7 @@ const HomeManager = () => {
         <div className="admin-home-manager">
             <div className="admin-page-header">
                 <h1 className="admin-page-title">Home Manager</h1>
-                <p className="admin-page-subtitle">Administra el contenido de la página principal.</p>
+                <p className="admin-page-subtitle">Administrá el contenido de la página principal.</p>
             </div>
 
             <div className="home-manager-grid">

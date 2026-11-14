@@ -31,6 +31,7 @@ interface CartState {
   setUnitVariants: (productId: string | number, unitVariants: UnitVariants[]) => void;
   replaceItemUnits: (productId: string | number, unitVariants: UnitVariants[]) => void;
   clearCart: () => void;
+  replaceItems: (items: CartItem[]) => void;
   totalItems: () => number;
   setItem: (item: CheckoutItem | null) => void;
   syncProducts: (freshProducts: Product[]) => void;
@@ -162,6 +163,8 @@ const mergeFreshProduct = (current: Product, fresh: Product | undefined): Produc
   ...current,
   name: fresh.name,
   image: fresh.image || current.image,
+  // Junto con variants (que trae imagesByOption) para que fotos y asignaciones por color no queden desfasadas.
+  images: fresh.images ?? current.images,
   price: fresh.price,
   originalPrice: fresh.originalPrice,
   discount: fresh.discount,
@@ -355,6 +358,18 @@ export const useCartStore = create<CartState>()(
         }),
 
       clearCart: () => set({ items: [], item: null }),
+
+      // Carrito traído de la cuenta: reemplaza el del navegador, conservando el producto ya
+      // guardado (trae más datos que la lectura fresca) con precio y stock actualizados.
+      replaceItems: (incoming) =>
+        set((state) => {
+          const currentById = new Map(state.items.map((cartItem) => [String(cartItem.product.id), cartItem.product]));
+          const items = sanitizeCartItems(incoming.map((cartItem) => {
+            const current = currentById.get(String(cartItem.product.id));
+            return current ? { ...cartItem, product: mergeFreshProduct(current, cartItem.product) } : cartItem;
+          }));
+          return { items, item: syncCheckoutItemWithCart(items, state.item) };
+        }),
 
       syncProducts: (freshProducts) =>
         set((state) => {

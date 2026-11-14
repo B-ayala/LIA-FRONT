@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { Link } from 'react-router-dom';
 import type { Product } from '../../../types/product';
 import type { ProductCardOption } from '../../../types/productCardOption';
 import { getProductPricing } from '../../../utils/pricing';
@@ -7,6 +7,7 @@ import { formatPrice } from '../../../utils/formatters';
 import { productImageSrc } from '../../../utils/cloudinary';
 import { getCardOptionIcon } from '../../../utils/cardOptionIcons';
 import { resolveCardOptions } from '../../../utils/productCardOptions';
+import { buildProductDetailPath } from '../../../utils/colorSelection';
 import './ProductCard.css';
 
 const HOVER_CAPABLE_QUERY = '(hover: hover)';
@@ -15,19 +16,20 @@ interface ProductCardProps {
   product: Product;
   onReadMore?: (product: Product) => void;
   cardOptions?: ProductCardOption[];
+  activeColors?: readonly string[];
 }
 
-const ProductCard: React.FC<ProductCardProps> = ({ product, onReadMore, cardOptions = [] }) => {
-  const navigate = useNavigate();
+const ProductCard: React.FC<ProductCardProps> = ({ product, onReadMore, cardOptions = [], activeColors }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const [isFlipped, setIsFlipped] = useState(false);
+  const detailPath = buildProductDetailPath(product, activeColors);
 
-  const handleReadMore = () => {
-    if (onReadMore) {
-      onReadMore(product);
-    } else {
-      navigate(`/product/${product.id}`);
-    }
+  // Enlaces reales (<a href>) para que funcionen clic medio, Ctrl+clic y el rastreo de buscadores.
+  // Solo se intercepta cuando el contenedor (vista previa del admin) maneja la apertura él mismo.
+  const handleReadMore = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!onReadMore) return;
+    event.preventDefault();
+    onReadMore(product);
   };
 
   const pricing = getProductPricing(product);
@@ -56,12 +58,13 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onReadMore, cardOpti
   }, [isFlipped]);
 
   // Desktop (con hover) abre el detalle; touch usa el tap para alternar la foto.
-  const handleImageClick = () => {
-    if (globalThis.matchMedia(HOVER_CAPABLE_QUERY).matches) {
-      handleReadMore();
-    } else if (secondaryImage) {
-      setIsFlipped(prev => !prev);
+  const handleImageClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (globalThis.matchMedia(HOVER_CAPABLE_QUERY).matches || !secondaryImage) {
+      handleReadMore(event);
+      return;
     }
+    event.preventDefault();
+    setIsFlipped(prev => !prev);
   };
 
   return (
@@ -69,7 +72,14 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onReadMore, cardOpti
       ref={cardRef}
       className={`product-card${isOutOfStock ? ' product-card--out-of-stock' : ''}${isFlipped ? ' product-card--flipped' : ''}`}
     >
-      <div className="product-card__image-container" onClick={handleImageClick}>
+      {/* Fuera del orden de tabulación: el teclado entra por "Leer más", que lleva al mismo destino. */}
+      <Link
+        to={detailPath}
+        className="product-card__image-container"
+        onClick={handleImageClick}
+        tabIndex={-1}
+        aria-hidden="true"
+      >
         {isOutOfStock ? (
           <div className="product-card__stock-badge">Sin stock</div>
         ) : pricing.hasPromotion && pricing.discountPercentage && (
@@ -111,8 +121,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onReadMore, cardOpti
             height={667}
           />
         )}
-      </div>
-      
+      </Link>
+
       <div className="product-card__content">
         <h3 className="product-card__name">{product.name}</h3>
 
@@ -151,12 +161,14 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onReadMore, cardOpti
         )}
 
         <div className="product-card__actions">
-          <button
+          <Link
+            to={detailPath}
             className="product-card__button"
             onClick={handleReadMore}
+            aria-label={`Leer más sobre ${product.name}`}
           >
             Leer más
-          </button>
+          </Link>
         </div>
       </div>
     </div>

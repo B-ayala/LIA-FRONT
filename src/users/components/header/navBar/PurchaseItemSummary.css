@@ -1,0 +1,111 @@
+.purchase-summary__img {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.purchase-summary__img--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(184, 165, 200, 0.15);
+}
+
+.purchase-summary__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.purchase-summary__name {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.purchase-summary__meta {
+  margin: 0 0 0.25rem;
+  font-size: 0.82rem;
+  color: #666;
+}
+
+.purchase-summary__meta strong {
+  color: var(--text-dark);
+}
+
+.purchase-summary__colors {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.82rem;
+  color: var(--text-dark);
+}
+
+.purchase-summary__color {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.purchase-summary__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.purchase-summary__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.purchase-summary__badge {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 20px;
+  background: rgba(184, 165, 200, 0.15);
+  color: var(--text-dark);
+}
+
+.purchase-summary__prices {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.purchase-summary__unit-price {
+  margin: 0 0 0.15rem;
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.purchase-summary__total {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--primary-accent);
+}
+
+/* Entrada de cada compra: fade + desplazamiento corto, escalonado por posición. */
+.purchase-item-enter {
+  animation: purchase-item-in 200ms ease-out backwards;
+}
+
+@keyframes purchase-item-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .purchase-item-enter { animation: none; }
+}

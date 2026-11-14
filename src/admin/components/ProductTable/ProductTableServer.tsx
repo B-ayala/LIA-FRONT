@@ -12,6 +12,7 @@ import { getAuthToken } from '../../../utils/auth';
 import './ProductTable.css';
 import './ProductTableServer.css';
 import { buildCloudinaryUrl } from '../../../utils/cloudinary';
+import { formatPriceInt } from '../../../utils/formatters';
 
 // Miniatura de listado: la imagen original pesa mucho más de lo que se ve.
 const THUMB = { width: 240, crop: 'limit' } as const;
@@ -90,7 +91,7 @@ const ProductTableServer = ({
                             <div className="product-card-bottom">
                                 <div className="product-card-field">
                                     <span className="field-label">Precio</span>
-                                    <span className="field-value">${product.price}</span>
+                                    <span className="field-value">{formatPriceInt(product.price)}</span>
                                 </div>
                                 <div className="product-card-field">
                                     <span className="field-label">Stock</span>
@@ -144,7 +145,7 @@ const ProductTableServer = ({
                                     )}
                                 </td>
                                 <td className="font-medium">{product.name}</td>
-                                <td>${product.price}</td>
+                                <td>{formatPriceInt(product.price)}</td>
                                 <td>
                                     <StockBadge stock={product.stock} />
                                 </td>

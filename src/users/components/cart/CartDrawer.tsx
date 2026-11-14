@@ -7,6 +7,8 @@ import { useAuthStore } from '../../../store/authStore';
 import { useBodyScrollLock } from '../../../hooks/useBodyScrollLock';
 import { getProductPricing } from '../../../utils/pricing';
 import { buildCloudinaryUrl } from '../../../utils/cloudinary';
+import { getImageForUnits } from '../../../utils/colorSelection';
+import FadeImage from '../../../components/common/FadeImage/FadeImage';
 import { areUnitVariantSelectionsValid } from '../../../utils/productVariants';
 import { formatPrice, buildVariantLine } from '../../../utils/formatters';
 import AuthModal from '../auth/AuthModal';
@@ -38,6 +40,17 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
       document.body.classList.remove('cart-drawer-open');
     };
   }, [isOpen]);
+
+  // Los modales anidados (variantes, login) ya manejan su propio Escape.
+  const hasNestedModal = isVariantModalOpen || isAuthModalOpen;
+  useEffect(() => {
+    if (!isOpen || hasNestedModal) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [isOpen, hasNestedModal, onClose]);
 
   const navigate = useNavigate();
   const currentUser = useAuthStore((s) => s.currentUser);
@@ -172,7 +185,13 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
   return (
     <>
       <div className={`cart-overlay ${isOpen ? 'active' : ''}`} onClick={onClose} />
-      <div className={`cart-drawer ${isOpen ? 'active' : ''}`}>
+      <div
+        className={`cart-drawer ${isOpen ? 'active' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Carrito"
+        inert={!isOpen}
+      >
         <div className="cart-drawer__header">
           <h2 className="cart-drawer__title">
             <FiShoppingCart aria-hidden="true" /> Carrito
@@ -204,8 +223,8 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                         onClick={() => openProductDetail(item.product.id)}
                         aria-label={`Ver detalle de ${item.product.name}`}
                       >
-                        <img
-                          src={buildCloudinaryUrl(item.product.image, {
+                        <FadeImage
+                          src={buildCloudinaryUrl(getImageForUnits(item.product, item.unitVariants) || item.product.image, {
                             width: 72,
                             height: 96,
                             crop: 'fit',

@@ -32,9 +32,9 @@ const UserProfileDropdownContent = ({ user, onLogout }: UserProfileDropdownProps
     setIsPurchasesModalOpen(true);
   };
 
-  const handleLogoutClick = async () => {
+  const handleLogoutClick = () => {
     setIsDropdownOpen(false);
-    await onLogout();
+    onLogout();
   };
 
   return (

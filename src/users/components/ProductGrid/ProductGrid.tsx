@@ -13,6 +13,8 @@ interface ProductGridProps {
   skeletonCount?: number;
   /** Las cards nuevas aparecen con un fade corto; las ya montadas no se re-animan. */
   reveal?: boolean;
+  /** Colores del filtro activo del catálogo: el detalle abre ya con ese color elegido. */
+  activeColors?: string[];
 }
 
 const ProductGrid: React.FC<ProductGridProps> = ({
@@ -22,6 +24,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
   loading = false,
   skeletonCount = 6,
   reveal = false,
+  activeColors,
 }) => {
   const [cardOptions, setCardOptions] = useState<ProductCardOption[]>([]);
 
@@ -56,6 +59,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({
           product={product}
           onReadMore={onReadMore}
           cardOptions={cardOptions}
+          activeColors={activeColors}
         />
       ))}
     </div>

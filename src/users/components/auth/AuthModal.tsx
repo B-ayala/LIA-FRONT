@@ -352,7 +352,7 @@ const AuthModalContent = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
   const validateLogin = () => {
     const newErrors: Record<string, string> = {};
     if (!loginEmail.trim()) newErrors.loginEmail = 'El correo electrónico es requerido';
-    else if (!isValidEmail(loginEmail)) newErrors.loginEmail = 'Ingresa un correo válido';
+    else if (!isValidEmail(loginEmail)) newErrors.loginEmail = 'Ingresá un correo válido';
 
     if (!loginPassword.trim()) newErrors.loginPassword = 'La contraseña es requerida';
 
@@ -536,7 +536,7 @@ const AuthModalContent = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
 
   const handleResendEmailFromConfirmation = async () => {
     if (!confirmedEmail.trim()) {
-      setConfirmationError('Error al reenviar. Por favor intenta nuevamente.');
+      setConfirmationError('Error al reenviar. Por favor, intentá nuevamente.');
       return;
     }
 
@@ -1171,7 +1171,7 @@ const AuthModalContent = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
               lineHeight: 1.2,
             }}
           >
-            Revisa tu correo electrónico
+            Revisá tu correo electrónico
           </Typography>
 
           <Typography sx={{ fontSize: { xs: '0.8rem', sm: '0.9rem' }, color: '#666', fontWeight: 500 }}>
@@ -1199,7 +1199,7 @@ const AuthModalContent = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
 
           <Typography sx={{ fontSize: { xs: '0.8rem', sm: '0.85rem' }, color: '#999', lineHeight: 1.4, mt: 0.5 }}>
             {emailActuallySent
-              ? 'Haz clic en el enlace dentro del email para confirmar tu cuenta y activarla.'
+              ? 'Hacé clic en el enlace dentro del email para confirmar tu cuenta y activarla.'
               : 'Se alcanzó el límite de envíos. Usá el botón de abajo para reenviar el email cuando estés listo.'}
           </Typography>
 

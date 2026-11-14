@@ -1,4 +1,6 @@
 import { buildCloudinaryUrl } from '../../../../utils/cloudinary';
+import { getImageForUnits } from '../../../../utils/colorSelection';
+import FadeImage from '../../../../components/common/FadeImage/FadeImage';
 import { useId, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
@@ -18,8 +20,8 @@ const ROW_SHOWN = { opacity: 1, height: 'auto', marginTop: 0, y: 0 };
 
 const SummaryItem = ({ item, hasIssue }: { item: CheckoutItem; hasIssue: boolean }) => (
   <li className={`order-summary__item${hasIssue ? ' order-summary__item--issue' : ''}`}>
-    <img
-      src={buildCloudinaryUrl(item.product.image, { width: THUMB_SIZE * 2, crop: 'limit' })}
+    <FadeImage
+      src={buildCloudinaryUrl(getImageForUnits(item.product, item.unitVariants) || item.product.image, { width: THUMB_SIZE * 2, crop: 'limit' })}
       alt=""
       width={THUMB_SIZE}
       height={THUMB_SIZE}

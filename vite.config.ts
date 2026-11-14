@@ -13,6 +13,11 @@ export default defineConfig({
             return undefined
           }
 
+          // Aparte para que solo se descargue al pedir sugerencias de color (import dinámico).
+          if (id.includes('colorthief')) {
+            return 'colorthief'
+          }
+
           if (id.includes('@mui') || id.includes('@emotion')) {
             return 'mui'
           }

@@ -6,9 +6,10 @@ import { useClickOutside } from '../../../../hooks/useClickOutside';
 import { runWhenIdle } from '../../../../utils/runWhenIdle';
 import { subscribeToSiteContent } from '../../../../services/siteContentRealtime';
 import { getSiteContent, normalizeNavbarStyleInfo } from '../../../../services/siteContentService';
-// @ts-ignore - vite-imagetools query param
+// @ts-expect-error - vite-imagetools query param
 import logoImg from '../../../../assets/img/Adaptaciones3.jpg.jpeg?w=160&format=webp&quality=90';
 import { useAuthStore } from '../../../../store/authStore';
+import { useLogoutConfirmation } from '../../../../hooks/useLogoutConfirmation';
 import { fetchCategoriesTree, searchProducts, type Category, type ProductSearchResult } from '../../../../services/productService';
 import { getProductPricing } from '../../../../utils/pricing';
 import { buildCloudinaryUrl } from '../../../../utils/cloudinary';
@@ -32,6 +33,7 @@ const MyPurchasesModal = lazy(() => import('./MyPurchasesModal'));
 // CartDrawer también: importa AuthModal (para pedir login antes de pagar), así
 // que estático volvía a meter MUI en el bundle crítico por la puerta de atrás.
 const CartDrawer = lazy(() => import('../../cart/CartDrawer'));
+const ConfirmationModal = lazy(() => import('../../../../components/common/Modal/ConfirmationModal'));
 
 // Igual, para precalentar los chunks de los modales (MUI incluido).
 const MODAL_PREFETCH_DELAY_MS = 2500;
@@ -39,7 +41,7 @@ const MODAL_PREFETCH_DELAY_MS = 2500;
 const staticNavBefore = [{ name: 'Inicio', path: '/' }];
 const staticNavAfter = [
   { name: 'Contacto', path: '/contact' },
-  { name: 'Quienes somos?', path: '/about' },
+  { name: '¿Quiénes somos?', path: '/about' },
 ];
 
 function buildChildMap(cats: Category[]): Map<string | null, Category[]> {
@@ -138,7 +140,7 @@ const NavBar = () => {
   const [mobileL2, setMobileL2] = useState<Category | null>(null);
   const [mobileInProductsMenu, setMobileInProductsMenu] = useState(false);
   const currentUser = useAuthStore(state => state.currentUser);
-  const logout = useAuthStore(state => state.logout);
+  const { requestLogout, dialogProps: logoutDialogProps } = useLogoutConfirmation();
 
   useBodyScrollLock(mobileMenuOpen);
   // El menú "Productos" ya tolera datos vacíos (no renderiza el item hasta que
@@ -175,7 +177,10 @@ const NavBar = () => {
     }, 300);
   };
 
-  const handleLogout = async () => { await logout(); };
+  const handleLogout = () => {
+    closeMenu();
+    requestLogout();
+  };
 
   const handleMobileChangePassword = () => {
     closeMenu();
@@ -263,7 +268,7 @@ const NavBar = () => {
 
         {/* Logo */}
         <Link to="/" className="navbar-logo" onClick={closeMenu}>
-          <img src={logoImg} alt="LIA Logo" className="logo-img" width={60} height={42} />
+          <img src={logoImg} alt="LIA Logo" className="logo-img" width={60} height={42} data-brand-anchor />
         </Link>
 
         {/* Desktop Navigation */}
@@ -637,7 +642,7 @@ const NavBar = () => {
           ) : (
             <>
               <button className="login-btn hide-mobile" onClick={() => setIsAuthModalOpen(true)}>
-                Iniciar sesion
+                Iniciar sesión
               </button>
               <button className="icon-btn hide-desktop" onClick={() => setIsAuthModalOpen(true)} aria-label="Iniciar sesión">
                 <FiUser className="icon" aria-hidden="true" />
@@ -666,6 +671,7 @@ const NavBar = () => {
           />
         )}
         <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
+        {currentUser && <ConfirmationModal {...logoutDialogProps} />}
       </Suspense>
     </nav>
   );

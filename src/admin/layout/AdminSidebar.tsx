@@ -1,12 +1,15 @@
+import { lazy, Suspense } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Home, ShoppingBag, Users, Info, Settings, LogOut, Image, Palette, BarChart2, Truck, Boxes, Ruler, Undo2, FileText, ShieldCheck } from 'lucide-react';
-import { useAuthStore } from '../../store/authStore';
-// @ts-ignore - vite-imagetools query param
+import { useLogoutConfirmation } from '../../hooks/useLogoutConfirmation';
+// @ts-expect-error - vite-imagetools query param
 import logoImg from '../../assets/img/logo.jpeg?w=120&format=webp&quality=80';
 import './AdminSidebar.css';
 
+const ConfirmationModal = lazy(() => import('../../components/common/Modal/ConfirmationModal'));
+
 const AdminSidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean, toggleSidebar: () => void }) => {
-    const logout = useAuthStore(state => state.logout);
+    const { requestLogout, dialogProps: logoutDialogProps } = useLogoutConfirmation();
 
     const navItems = [
         { path: '/admin', name: 'Inicio', icon: Home },
@@ -50,12 +53,15 @@ const AdminSidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean, toggleSideba
                 </nav>
 
                 <div className="admin-sidebar-footer">
-                    <button onClick={logout} className="admin-logout-btn">
+                    <button type="button" onClick={requestLogout} className="admin-logout-btn">
                         <LogOut size={20} />
                         <span>Cerrar Sesión</span>
                     </button>
                 </div>
             </aside>
+            <Suspense fallback={null}>
+                {logoutDialogProps.isOpen && <ConfirmationModal {...logoutDialogProps} />}
+            </Suspense>
         </>
     );
 };

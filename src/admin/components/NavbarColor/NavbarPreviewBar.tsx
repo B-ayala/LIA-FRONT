@@ -4,7 +4,7 @@ interface NavbarPreviewBarProps {
   color: string;
 }
 
-const LINKS = ['Inicio', 'Productos', 'Contacto', 'Quienes somos?'] as const;
+const LINKS = ['Inicio', 'Productos', 'Contacto', '¿Quiénes somos?'] as const;
 
 // Maqueta del menú real (logo, links, íconos) pintada con el color elegido,
 // para juzgar el contraste sobre el slide sin salir del admin. Debe ir dentro
@@ -17,7 +17,7 @@ const NavbarPreviewBar = ({ color }: NavbarPreviewBarProps) => (
     </span>
     <span className="nc-bar__icons">
       <span className="nc-bar__icon nc-bar__icon--search" />
-      <span className="nc-bar__pill">Iniciar sesion</span>
+      <span className="nc-bar__pill">Iniciar sesión</span>
       <span className="nc-bar__icon nc-bar__icon--cart" />
     </span>
   </div>

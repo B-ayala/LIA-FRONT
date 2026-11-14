@@ -5,6 +5,11 @@ export interface Variant {
   options: string[];
   stockByOption?: Record<string, number>;
   colorsByOption?: Record<string, string[]>;
+  /**
+   * Solo en la variante Color. Clave = string exacto de `options` ("Rojo" o "Nombre|#hex");
+   * valor = URLs de `Product.images` de ese color. Una foto que no figura en ningún color es común.
+   */
+  imagesByOption?: Record<string, string[]>;
 }
 
 export type SizeGuideType = 'indumentaria' | 'calzado';

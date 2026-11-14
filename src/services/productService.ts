@@ -491,10 +491,15 @@ interface ProductApiError {
 
 // El 400 genérico ("Los datos enviados no son válidos.") no le dice al admin qué corregir; los
 // mensajes de los sellos de la card están en castellano y sí lo dicen (ej. sello de transferencia).
-const productApiErrorMessage = (error: ProductApiError, fallback: string): string =>
-  error.details?.find((detail) => detail.field?.startsWith('cardOptions'))?.message
-  || error.message
-  || fallback;
+const IMAGES_BY_OPTION_ERROR_MESSAGE =
+  'No pudimos guardar las fotos por color. Revisá que las fotos asignadas a un color estén subidas a Cloudinary y que el color siga existiendo.';
+
+const productApiErrorMessage = (error: ProductApiError, fallback: string): string => {
+  if (error.details?.some((detail) => detail.field?.includes('imagesByOption'))) return IMAGES_BY_OPTION_ERROR_MESSAGE;
+  return error.details?.find((detail) => detail.field?.startsWith('cardOptions'))?.message
+    || error.message
+    || fallback;
+};
 
 export const createProduct = async (
   product: NewProductInput,

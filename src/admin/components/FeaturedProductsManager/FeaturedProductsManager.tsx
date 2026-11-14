@@ -87,7 +87,7 @@ const FeaturedProductsManager = () => {
             <div className="featured-manager-header">
                 <div className="featured-header-text">
                     <h2 className="admin-card-title">Productos Destacados</h2>
-                    <p className="admin-card-desc">Selecciona los productos que aparecerán en el home.</p>
+                    <p className="admin-card-desc">Seleccioná los productos que aparecerán en el home.</p>
                 </div>
                 <div className="featured-count-badge">
                     <Star size={14} />

@@ -123,7 +123,7 @@ const Contact = () => {
       }, 2000);
     } catch (err) {
       console.error('Error sending message:', err);
-      setSubmitError('Error al enviar el mensaje. Por favor intenta nuevamente.');
+      setSubmitError('No pudimos enviar el mensaje. Por favor, intentá nuevamente.');
       setSubmitStatus('error');
     } finally {
       setIsSubmitting(false);
@@ -134,7 +134,7 @@ const Contact = () => {
     return (
       <div className="contact-page">
         <div className="contact-header">
-          <h1>Siempre cerca de ti</h1>
+          <h1>Siempre cerca tuyo</h1>
           <LiaLoader size="md" variant="section" label="Cargando información de contacto..." />
         </div>
       </div>
@@ -149,8 +149,8 @@ const Contact = () => {
         path="/contact"
       />
       <div className="contact-header">
-        <h1>Siempre cerca de ti</h1>
-        <p>¿Tienes alguna duda, sugerencia o simplemente quieres saludarnos? ¡Nos encantaría escucharte!</p>
+        <h1>Siempre cerca tuyo</h1>
+        <p>¿Tenés alguna duda, sugerencia o simplemente querés saludarnos? ¡Nos encantaría escucharte!</p>
       </div>
 
       <div className="contact-container">
@@ -161,7 +161,7 @@ const Contact = () => {
               <FaWhatsapp className="contact-icon" />
             </div>
             <h3>WhatsApp</h3>
-            <p>Escríbenos para ayudarte con tus compras o consultas.</p>
+            <p>Escribinos para ayudarte con tus compras o consultas.</p>
             {footerInfo?.whatsapp && (
               <a
                 href={`https://wa.me/${footerInfo.whatsapp.replace(/[^0-9]/g, '')}`}
@@ -177,11 +177,11 @@ const Contact = () => {
 
           <div className="contact-card">
             <div className="contact-icon-wrapper contact-icon-wrapper--social">
-              <FaTiktok className="contact-icon contact-icon--tiktok" style={{ marginRight: '10px' }} />
-              <FaFacebook className="contact-icon contact-icon--facebook" />
+              {footerInfo?.tiktokUrl && <FaTiktok className="contact-icon contact-icon--tiktok" />}
+              {footerInfo?.facebookUrl && <FaFacebook className="contact-icon contact-icon--facebook" />}
             </div>
             <h3>Redes Sociales</h3>
-            <p>Únete a nuestra comunidad, síguenos y comparte tus looks.</p>
+            <p>Sumate a nuestra comunidad, seguinos y compartí tus looks.</p>
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
               {footerInfo?.tiktokUrl && (
                 <a href={footerInfo.tiktokUrl} target="_blank" rel="noopener noreferrer" className="contact-link">
@@ -201,7 +201,7 @@ const Contact = () => {
               <FiMail className="contact-icon" />
             </div>
             <h3>Correo Electrónico</h3>
-            <p>Escríbenos directamente y te responderemos a la brevedad.</p>
+            <p>Escribinos directamente y te respondemos a la brevedad.</p>
             {footerInfo?.email && (
               <>
                 <a href={`mailto:${footerInfo.email}`} className="contact-link" style={{ marginBottom: '10px', display: 'block' }}>
@@ -215,7 +215,7 @@ const Contact = () => {
                     setIsModalOpen(true);
                   }}
                 >
-                  Envíanos un mensaje
+                  Envianos un mensaje
                 </button>
               </>
             )}
@@ -224,10 +224,12 @@ const Contact = () => {
         </div>
 
         <div className="contact-footer-note" style={{ display: 'flex', flexDirection: 'column', gap: '5px', textAlign: 'center' }}>
-          <div>
-            <FiMapPin className="inline-icon" style={{ marginRight: '5px' }} />
-            <span>Avelino Díaz & Alfonsina Storni, Villa Celina, Buenos Aires</span>
-          </div>
+          {footerInfo?.address && (
+            <div>
+              <FiMapPin className="inline-icon" style={{ marginRight: '5px' }} />
+              <span>{footerInfo.address}</span>
+            </div>
+          )}
           <p>{contactNote}</p>
         </div>
       </div>
@@ -241,7 +243,7 @@ const Contact = () => {
             setSubmitError('');
           }
         }}
-        title="Envíanos un mensaje"
+        title="Envianos un mensaje"
       >
         <div className="contact-form-container">
           {submitStatus === 'success' ? (
@@ -253,10 +255,10 @@ const Contact = () => {
             </div>
           ) : (
             <>
-              <p className="form-intro">Completa el siguiente formulario y nos pondremos en contacto contigo lo antes posible. ¡Gracias por elegirnos!</p>
+              <p className="form-intro">Completá el siguiente formulario y nos pondremos en contacto con vos lo antes posible. ¡Gracias por elegirnos!</p>
 
               {submitStatus === 'error' && (
-                <div style={{
+                <div role="alert" style={{
                   backgroundColor: '#fee',
                   color: '#c33',
                   padding: '12px',
@@ -309,7 +311,7 @@ const Contact = () => {
                     disabled={isSubmitting}
                     required
                   >
-                    <option value="">Selecciona una opción</option>
+                    <option value="">Seleccioná una opción</option>
                     <option value="consulta">Consulta sobre producto</option>
                     <option value="envio">Estado de envío</option>
                     <option value="devolucion">Cambio o Devolución</option>

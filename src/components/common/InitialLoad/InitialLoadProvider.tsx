@@ -9,6 +9,8 @@ import {
   type PropsWithChildren,
 } from 'react';
 import InitialLoadingScreen from './InitialLoadingScreen';
+import BrandSplash from '../BrandSplash/BrandSplash';
+import { shouldShowBrandSplash } from '../BrandSplash/brandSplashSession';
 import { useBodyScrollLock } from '../../../hooks/useBodyScrollLock';
 
 type InitialLoadContextValue = {
@@ -34,6 +36,8 @@ export const InitialLoadProvider = ({ children }: PropsWithChildren) => {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isTracking, setIsTracking] = useState(true);
   const [minimumTimeElapsed, setMinimumTimeElapsed] = useState(false);
+  // Primera entrada de la sesión: splash de marca, que decide él mismo cuándo retirarse.
+  const [showBrandSplash] = useState(shouldShowBrandSplash);
 
   const syncPendingCount = useCallback(() => {
     setPendingCount(pendingTasksRef.current.size);
@@ -72,14 +76,20 @@ export const InitialLoadProvider = ({ children }: PropsWithChildren) => {
     };
   }, []);
 
+  const tasksReady = minimumTimeElapsed && pendingCount === 0;
+
+  const finishInitialLoad = useCallback(() => {
+    setIsInitialLoading(false);
+    setIsTracking(false);
+  }, []);
+
   useEffect(() => {
-    if (!isTracking || !minimumTimeElapsed || pendingCount > 0) {
+    if (!isTracking || !tasksReady || showBrandSplash) {
       return;
     }
 
-    setIsInitialLoading(false);
-    setIsTracking(false);
-  }, [isTracking, minimumTimeElapsed, pendingCount]);
+    finishInitialLoad();
+  }, [finishInitialLoad, isTracking, showBrandSplash, tasksReady]);
 
   // Mientras el splash cubre la pantalla, el contenido real ya está montado
   // detrás (para no bloquear su fetch) y puede ser más alto que el viewport
@@ -113,7 +123,9 @@ export const InitialLoadProvider = ({ children }: PropsWithChildren) => {
 
   return (
     <InitialLoadContext.Provider value={value}>
-      {isInitialLoading && <InitialLoadingScreen />}
+      {isInitialLoading && (showBrandSplash
+        ? <BrandSplash ready={tasksReady} onDone={finishInitialLoad} />
+        : <InitialLoadingScreen />)}
       {children}
     </InitialLoadContext.Provider>
   );

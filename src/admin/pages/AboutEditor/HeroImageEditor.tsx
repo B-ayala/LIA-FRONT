@@ -73,7 +73,7 @@ const HeroImageEditor = ({
     <div className="hero-image-editor">
       <div className="editor-header">
         <h3>Posicionamiento de la imagen hero</h3>
-        <p className="editor-description">Arrastra la imagen para ajustar su posición. Lo que ves aquí es exactamente lo que verán en la página About.</p>
+        <p className="editor-description">Arrastrá la imagen para ajustar su posición. Lo que ves acá es exactamente lo que verán en la página About.</p>
       </div>
 
       <div className="editor-content">
@@ -156,7 +156,7 @@ const HeroImageEditor = ({
       </div>
 
       <div className="editor-tips">
-        <p>💡 <strong>Tip:</strong> Arrastra dentro de la vista previa para mover la imagen. El área visible es exactamente el tamaño del hero en la página About.</p>
+        <p>💡 <strong>Tip:</strong> Arrastrá dentro de la vista previa para mover la imagen. El área visible es exactamente el tamaño del hero en la página About.</p>
       </div>
     </div>
   );

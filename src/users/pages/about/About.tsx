@@ -104,6 +104,7 @@ const About = () => {
 
   const title = aboutInfo?.title;
   const description = aboutInfo?.description;
+  const heroTitle = heroImage?.title?.trim() || title?.trim();
 
   const heroBackgroundImage = heroImage?.imageUrl
     ? buildCloudinaryUrl(heroImage.imageUrl, {
@@ -156,7 +157,7 @@ const About = () => {
         } : undefined}
       >
         <div className="about-hero-content">
-          <h1 className="about-title">{heroImage?.title || title}</h1>
+          <h1 className={heroTitle ? 'about-title' : 'sr-only'}>{heroTitle || 'Quiénes somos'}</h1>
         </div>
       </div>
 

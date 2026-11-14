@@ -1,4 +1,5 @@
-export const ADMIN_PAGE_SIZE = 50;
+// Mismo tamaño en todas las tablas del panel (Ventas, Stock, Despachos, Productos, Usuarios...).
+export const ADMIN_PAGE_SIZE = 20;
 
 // Caracteres con significado en la sintaxis de filtros de PostgREST (.or). `_` queda afuera a
 // propósito: en ilike solo amplía el match y permite buscar emails como "juan_perez".

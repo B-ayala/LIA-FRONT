@@ -3,7 +3,7 @@ import MuiThemeScope from '../../../../components/common/MuiTheme/MuiThemeScope'
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Collapse, Divider } from '@mui/material';
-import { FiPackage, FiChevronDown, FiChevronUp, FiShoppingBag, FiArrowLeft } from 'react-icons/fi';
+import { FiChevronDown, FiChevronUp, FiShoppingBag, FiArrowLeft } from 'react-icons/fi';
 import Modal from '../../../../components/common/Modal/Modal';
 import LiaLoader from '../../../../components/common/LiaLoader/LiaLoader';
 import { getUserPurchases, type Purchase } from '../../../../services/orderService';
@@ -13,10 +13,14 @@ import { buildCloudinaryUrl } from '../../../../utils/cloudinary';
 import { formatDate, formatPrice } from '../../../../utils/formatters';
 import { getProductPricing } from '../../../../utils/pricing';
 import PaymentStatusNotice from './PaymentStatusNotice';
+import PurchaseItemSummary from './PurchaseItemSummary';
+import { usePurchaseProducts } from './usePurchaseProducts';
 import { PAYMENT_METHOD_LABEL, SHIPPING_METHOD_LABEL } from '../../../../utils/labels';
 
 const REFRESH_INTERVAL_MS = 20_000;
 const REFRESH_TIMEOUT_MS = 15_000;
+const STAGGER_MS = 40;
+const MAX_STAGGERED_ITEMS = 8;
 
 interface MyPurchasesModalProps {
   isOpen: boolean;
@@ -31,80 +35,6 @@ const badgeStyle = {
   background: 'rgba(184,165,200,0.15)',
   color: 'var(--text-dark)',
 } as const;
-
-const PurchaseItemContent = ({ purchase }: { purchase: Purchase }) => (
-  <>
-    {purchase.product_image ? (
-      <img
-        src={buildCloudinaryUrl(purchase.product_image, { width: 72, quality: 'auto', format: 'auto' })}
-        alt={purchase.product_name}
-        width={72}
-        height={72}
-        style={{ borderRadius: '8px', objectFit: 'cover', flexShrink: 0 }}
-        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-      />
-    ) : (
-      <div
-        style={{
-          width: 72,
-          height: 72,
-          borderRadius: '8px',
-          background: 'rgba(184,165,200,0.15)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}
-      >
-        <FiPackage size={28} color="var(--primary-accent)" />
-      </div>
-    )}
-
-    <div style={{ flex: 1, minWidth: 0 }}>
-      <p
-        style={{
-          margin: '0 0 0.25rem',
-          fontWeight: 600,
-          fontSize: '0.95rem',
-          color: 'var(--text-dark)',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}
-      >
-        {purchase.product_name}
-      </p>
-      <p style={{ margin: '0 0 0.25rem', fontSize: '0.82rem', color: '#888' }}>
-        {purchase.order_number !== null && (
-          <strong style={{ color: 'var(--text-dark)' }}>Pedido #{purchase.order_number} · </strong>
-        )}
-        {formatDate(purchase.created_at)}
-      </p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.4rem' }}>
-        <span style={badgeStyle}>
-          {purchase.quantity} {purchase.quantity === 1 ? 'unidad' : 'unidades'}
-        </span>
-        {purchase.shipping_method && (
-          <span style={badgeStyle}>
-            {SHIPPING_METHOD_LABEL[purchase.shipping_method] ?? purchase.shipping_method}
-          </span>
-        )}
-        <span style={badgeStyle}>
-          {PAYMENT_METHOD_LABEL[purchase.payment_method] ?? purchase.payment_method}
-        </span>
-      </div>
-    </div>
-
-    <div style={{ textAlign: 'right', flexShrink: 0 }}>
-      <p style={{ margin: '0 0 0.15rem', fontSize: '0.8rem', color: '#888' }}>
-        {formatPrice(purchase.unit_price)} c/u
-      </p>
-      <p style={{ margin: 0, fontWeight: 700, fontSize: '1rem', color: 'var(--primary-accent)' }}>
-        {formatPrice(purchase.total_price)}
-      </p>
-    </div>
-  </>
-);
 
 const PurchaseProductDetail = ({
   purchase,
@@ -335,7 +265,14 @@ const PurchaseProductDetail = ({
   );
 };
 
-const PurchaseItem = ({ purchase, onOpenProduct }: { purchase: Purchase; onOpenProduct: (purchase: Purchase) => void }) => {
+interface PurchaseItemProps {
+  purchase: Purchase;
+  product?: Product | null;
+  index: number;
+  onOpenProduct: (purchase: Purchase) => void;
+}
+
+const PurchaseItem = ({ purchase, product, index, onOpenProduct }: PurchaseItemProps) => {
   const [expanded, setExpanded] = useState(false);
   const hasVariants = purchase.units_config && purchase.units_config.length > 0;
   const canOpenProduct = purchase.product_id !== null && String(purchase.product_id).trim() !== '';
@@ -348,11 +285,13 @@ const PurchaseItem = ({ purchase, onOpenProduct }: { purchase: Purchase; onOpenP
 
   return (
     <div
+      className="purchase-item-enter"
       style={{
         border: '1px solid rgba(184,165,200,0.25)',
         borderRadius: '12px',
         overflow: 'hidden',
         background: 'rgba(184,165,200,0.04)',
+        animationDelay: `${Math.min(index, MAX_STAGGERED_ITEMS) * STAGGER_MS}ms`,
       }}
     >
       {canOpenProduct ? (
@@ -370,11 +309,11 @@ const PurchaseItem = ({ purchase, onOpenProduct }: { purchase: Purchase; onOpenP
           }}
           aria-label={`Ver detalle de ${purchase.product_name}`}
         >
-          <PurchaseItemContent purchase={purchase} />
+          <PurchaseItemSummary purchase={purchase} product={product} />
         </button>
       ) : (
         <div style={headerStyles}>
-          <PurchaseItemContent purchase={purchase} />
+          <PurchaseItemSummary purchase={purchase} product={product} />
         </div>
       )}
 
@@ -447,6 +386,7 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const purchaseProducts = usePurchaseProducts(purchases);
   const [selectedPurchase, setSelectedPurchase] = useState<Purchase | null>(null);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -591,8 +531,14 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
                 <p style={{ margin: '0 0 0.5rem', fontSize: '0.85rem', color: '#999' }}>
                   {purchases.length} {purchases.length === 1 ? 'compra' : 'compras'}
                 </p>
-                {purchases.map((p) => (
-                  <PurchaseItem key={p.id} purchase={p} onOpenProduct={openPurchasedProduct} />
+                {purchases.map((p, index) => (
+                  <PurchaseItem
+                    key={p.id}
+                    purchase={p}
+                    product={purchaseProducts.get(String(p.product_id))}
+                    index={index}
+                    onOpenProduct={openPurchasedProduct}
+                  />
                 ))}
               </div>
             )}

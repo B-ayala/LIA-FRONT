@@ -3,6 +3,7 @@ import type { SetURLSearchParams } from 'react-router-dom';
 import { mapDbRowToProduct, type Category } from '../../../services/productService';
 import { loadCategoriesTree, peekCategoriesTree } from '../../../services/categoryTree';
 import {
+  CatalogContractError,
   invalidateCatalogCache,
   loadCatalogPage,
   peekCatalogFacets,
@@ -26,6 +27,8 @@ import { useRefetchOnVisible } from '../../../hooks/useRefetchOnVisible';
 
 export const ALL_CATEGORIES = 'Todos';
 const NO_FACETS: CatalogFacets = { sizes: [], colors: [] };
+// 3 intentos × ~8 s de timeout cubren el despertar del backend sin dejar el skeleton para siempre.
+const MAX_INITIAL_ATTEMPTS = 3;
 
 // Nombres con su casing original: el servidor decide cómo comparar.
 function getAllDescendantNames(categories: Category[], rootName: string): string[] {
@@ -122,6 +125,22 @@ export function useCatalogProducts({ filterBy, filters, setSearchParams }: UseCa
     return page;
   }, [filterBy, filters]);
 
+  // Por qué: el backend en Render se duerme por inactividad y tarda hasta ~1 min en despertar; la primera
+  // request vence por timeout. Reintentar solos (con el skeleton visible) evita mostrar un error que el
+  // usuario resolvería tocando "Reintentar".
+  const requestWithColdStartRetries = useCallback(async (
+    mode: FetchMode,
+    isStale: () => boolean,
+  ): Promise<CatalogPageResult> => {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await requestPage(0, attempt === 1 ? mode : 'force');
+      } catch (err) {
+        if (attempt >= MAX_INITIAL_ATTEMPTS || isStale() || err instanceof CatalogContractError) throw err;
+      }
+    }
+  }, [requestPage]);
+
   // Devuelve false si los filtros de la URL no aplican a esta categoría (link viejo o compartido):
   // se quitan y la navegación dispara la consulta correcta.
   const showFirstPage = useCallback((raw: CatalogPageResult): boolean => {
@@ -155,7 +174,7 @@ export function useCatalogProducts({ filterBy, filters, setSearchParams }: UseCa
     if (knownFacets) setLoadedFacets({ ...knownFacets.value, category: filterBy });
     let keepLoading = false;
     try {
-      const page = await requestPage(0, mode);
+      const page = await requestWithColdStartRetries(mode, () => requestId !== requestIdRef.current);
       if (requestId !== requestIdRef.current) return;
       keepLoading = !showFirstPage(page);
     } catch {
@@ -165,7 +184,7 @@ export function useCatalogProducts({ filterBy, filters, setSearchParams }: UseCa
     } finally {
       if (requestId === requestIdRef.current && !keepLoading) setLoading(false);
     }
-  }, [filterBy, knownCategoryNames, requestPage, showFirstPage]);
+  }, [filterBy, knownCategoryNames, requestWithColdStartRetries, showFirstPage]);
 
   const loadFirstPage = useCallback(async (force = false) => {
     const requestId = ++requestIdRef.current;

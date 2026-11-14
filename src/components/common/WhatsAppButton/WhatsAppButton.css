@@ -41,3 +41,11 @@
     height: 28px;
   }
 }
+
+/* En el detalle de producto los botones de compra quedan fijos abajo (≤768px):
+   el FAB sube para no tapar "Agregar al carrito". */
+@media (max-width: 768px) {
+  body:has(.info__actions) .whatsapp-fab {
+    bottom: 84px;
+  }
+}

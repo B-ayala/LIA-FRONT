@@ -70,6 +70,10 @@
   transition: background-color 0.3s ease;
 }
 
+.contact-icon-wrapper--social {
+  gap: 10px;
+}
+
 .contact-icon-wrapper--whatsapp {
   --icon-color: var(--brand-whatsapp);
 }

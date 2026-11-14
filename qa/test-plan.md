@@ -2566,3 +2566,179 @@ Specs: catalog-filters.spec.ts (15 unitarias), catalog-filters-race / -errors / 
 - Caché SWR (2026-11-04, TC-CATF-42 a 51; +8 e2e +19 unitarias): chromium 89 passed; webkit 70 passed, 4 skipped; pixel-7 74 passed (dos corridas). Una corrida de pixel-7 falló una vez en `functional > talle + color combinados` por una carrera del propio test (dos toques en un mismo render); se estabilizó esperando la request de "M".
 Sin probar: Safari iOS real, Android real, lector de pantalla real, backend real (`/api/products/catalog` y Supabase simulados con page.route), safe-area real de iOS.
 - Cambio de categoría, árbol, no-cache y BroadcastChannel (2026-11-04, TC-CATF-52 a 64; +11 e2e +3 unitarias): chromium 75 passed en la corrida de las specs del catálogo; webkit + pixel-7 (178 corridas): 172 passed, 4 skipped, 2 failed en webkit que NO se atribuyen a este cambio (`a11y > responsive > desktop (>= 768 px)` falla de forma intermitente también en corridas aisladas, 2 de 4; y TC-CATF-45 falló una vez y pasó 2 de 2 al repetir; sin probar contra una base sin estos cambios). `functional` en pixel-7: 3 corridas seguidas, 17 passed cada una (la falla intermitente de "talle + color combinados" no reapareció). TC-CATF-61 a 64 requieren Vite recién iniciado (tras un HMR el import dinámico crea una segunda instancia del módulo).
+
+## Casos — Fotos por color (2026-11-11)
+Alcance: `imagesByOption` en la variante Color (admin: asignar, sugerir con Color Thief, podar; público: galería del detalle, filtro `?color=` del catálogo, foto en carrito, resumen de compra y "Mis compras"; backend: validación en `variantSchema`). Flujo: `docs/flows/flow-fotos-por-color.md`.
+Regla: color sin fotos asignadas o producto sin asignación = todas las fotos; "común" = foto sin color (se ve en todos los colores).
+Estado de las pruebas: NADA se probó en navegador (Playwright estaba caído). Solo corrieron tests automáticos: backend 617 tests ok (incluye `qa/unit/colorImages.test.js`), front `tsc` y `build` ok, y 10 + 5 tests unitarios temporales de las utils (no quedaron versionados). Todos los casos de abajo quedan "no probado" salvo que se indique lo contrario.
+Pre-condiciones comunes: admin logueado; producto A con 2 colores (Rojo, Negro) y 4 fotos Cloudinary; producto B sin variante Color; producto C con color y sin ninguna asignación; usuario común con compras.
+
+### Admin — asignación
+ID: TC-COLIMG-01 — Caso: producto sin colores elegidos. Tipo: edge. Pasos: abrir Variantes con Color vacío. Esperado: el bloque "Fotos por color" dice "Elegí primero los colores…", "Sugerir colores" deshabilitado, sin lista. Resultado: no probado.
+ID: TC-COLIMG-02 — Caso: producto sin fotos. Tipo: edge. Pasos: producto con colores y sin imágenes. Esperado: "Agregá fotos primero (pestaña Datos Básicos)…". Resultado: no probado.
+ID: TC-COLIMG-03 — Caso: asignar una foto a un color. Tipo: happy. Pasos: en la fila de la foto 1, tocar "Rojo". Esperado: queda marcada para Rojo; se puede marcar más de un color por foto. Resultado: no probado.
+ID: TC-COLIMG-04 — Caso: quitar la asignación (tocar de nuevo el color). Tipo: happy. Esperado: la foto deja de estar asignada a ese color. Resultado: no probado.
+ID: TC-COLIMG-05 — Caso: marcar una foto como "común". Tipo: happy. Pre: foto 2 asignada a Rojo y Negro. Esperado: se quita de todos los colores; en el público se ve con cualquier color. Resultado: no probado.
+ID: TC-COLIMG-06 — Caso: guardar y reabrir conserva las asignaciones. Tipo: happy. Pasos: asignar, guardar (vista previa > Confirmar), reabrir el producto. Esperado: las mismas asignaciones. Resultado: no probado.
+ID: TC-COLIMG-07 — Caso: editar a mano la URL de una foto asignada (reemplazo). Tipo: edge. Esperado: la asignación se mantiene con la URL nueva (remapUrl); si se vacía el campo, se quita. Resultado: no probado.
+ID: TC-COLIMG-08 — Caso: eliminar una foto de la lista que estaba asignada. Tipo: edge. Esperado: al guardar, la asignación huérfana se poda y el backend no la recibe. Resultado: no probado.
+ID: TC-COLIMG-09 — Caso: quitar un color que tiene fotos asignadas. Tipo: edge. Pasos: borrar "Rojo" de las opciones de Color. Esperado: diálogo "Quitar color" (singular/plural según cuántos); Cancelar no cambia nada; confirmar quita el color y sus asignaciones, las fotos siguen en la galería. Resultado: no probado.
+ID: TC-COLIMG-10 — Caso: quitar un color sin fotos asignadas. Tipo: happy. Esperado: se quita sin diálogo. Resultado: no probado.
+ID: TC-COLIMG-11 — Caso: poda de `colorsByOption` del talle al quitar un color (fix). Tipo: edge. Pre: talle M con colores [Rojo, Negro]. Pasos: quitar Rojo, guardar, reabrir. Esperado: M queda con [Negro]; si M queda sin colores, la entrada se descarta (= sin restricción) y no se envía un array vacío. Resultado: no probado.
+ID: TC-COLIMG-12 — Caso: un producto Activo sigue exigiendo color. Tipo: edge. Esperado: la regla de publicación (Activo = completo) no cambió; las fotos por color son opcionales y no bloquean guardar. Resultado: no probado.
+ID: TC-COLIMG-13 — Caso: 409 `PRODUCT_CHANGED` al guardar. Tipo: failure. Esperado: se relee el producto y se pide confirmar de nuevo; las asignaciones del borrador se conservan y se podan contra los datos frescos. Resultado: no probado.
+
+### Admin — sugerencia automática (Color Thief, bajo demanda)
+ID: TC-COLIMG-20 — Caso: "Sugerir colores" ok. Tipo: happy. Pasos: con colores y fotos Cloudinary, tocar el botón. Esperado: banner "Analizando N de M fotos…", luego "Hay sugerencias para X de M fotos…"; nada se asigna solo; "Aplicar" por foto o "Aplicar todas (X)" asigna. Resultado: no probado.
+ID: TC-COLIMG-21 — Caso: foto que ya tiene color asignado. Tipo: edge. Esperado: no recibe sugerencia (no pisa lo manual). Resultado: no probado.
+ID: TC-COLIMG-22 — Caso: error de análisis (imagen que no carga, timeout 10 s, sin CORS). Tipo: failure. Esperado: la fila muestra el error con "Reintentar"; si fallan todas, "No pudimos analizar las fotos. Asignalas a mano."; el guardado no se bloquea. Resultado: no probado.
+ID: TC-COLIMG-23 — Caso: foto no analizable (URL externa no Cloudinary, http:). Tipo: edge. Esperado: estado "unanalyzable", se asigna a mano; no se hace ninguna request a hosts externos. Resultado: no probado.
+ID: TC-COLIMG-24 — Caso: cancelar el análisis, cerrar el modal o cambiar de pestaña durante el análisis. Tipo: concurrencia. Esperado: se cancela, sin errores de consola ni estados colgados en "loading". Resultado: no probado.
+ID: TC-COLIMG-25 — Caso: doble click en "Sugerir colores" / reintentar mientras analiza. Tipo: concurrencia. Esperado: botón deshabilitado durante el progreso; un solo análisis. Resultado: no probado.
+ID: TC-COLIMG-26 — Caso: sin sugerencia confiable (foto de varios colores o color declarado ajeno). Tipo: edge. Esperado: sin sugerencia (umbrales ΔE, 40 % y ventaja 1,5x); no se fuerza. Resultado: no probado.
+ID: TC-COLIMG-27 — Caso: el chunk `colorthief` es lazy. Tipo: perf. Esperado: no se descarga al abrir el admin ni la tienda, solo al tocar "Sugerir colores" (pestaña Network). Resultado: no probado.
+
+### Detalle del producto
+ID: TC-COLIMG-30 — Caso: producto sin mapa de fotos por color. Tipo: happy. Esperado: la galería muestra todas las fotos como antes, sin cambios al elegir color. Resultado: no probado.
+ID: TC-COLIMG-31 — Caso: color con fotos asignadas. Tipo: happy. Esperado: al elegir Rojo se ven sus fotos más las comunes, en el orden de `images`; el índice vuelve a la primera; fundido suave. Resultado: no probado.
+ID: TC-COLIMG-32 — Caso: color sin fotos asignadas (otros sí tienen). Tipo: edge. Esperado: se muestran todas las fotos. Resultado: no probado.
+ID: TC-COLIMG-33 — Caso: cambio rápido de color (clics alternados). Tipo: concurrencia. Esperado: queda la foto del último color elegido, sin parpadeo ni imagen de un color anterior; el loader global no reaparece (solo la primera carga). Resultado: no probado.
+ID: TC-COLIMG-34 — Caso: índice de miniaturas y flechas al cambiar de color con menos fotos. Tipo: edge. Esperado: el índice se acota; flechas anterior/siguiente dan la vuelta; sin flechas si hay una sola foto. Resultado: no probado.
+ID: TC-COLIMG-35 — Caso: deep-link `?color=Rojo` válido. Tipo: happy. Esperado: abre con Rojo preseleccionado y su galería. Resultado: no probado.
+ID: TC-COLIMG-36 — Caso: `?color=` inválido (inexistente, vacío, con espacios, mayúsculas distintas, intento XSS `<script>`). Tipo: edge/security. Esperado: se ignora, sin color y todas las fotos; nada se inyecta en el DOM. Resultado: no probado.
+ID: TC-COLIMG-37 — Caso: `?color=Rojo&color=Negro` (varios). Tipo: edge. Esperado: no preselecciona ninguno (solo vale un único valor). Resultado: no probado.
+ID: TC-COLIMG-38 — Caso: color deshabilitado por talle (colorsByOption). Tipo: edge. Comportamiento real (leído del código): al entrar con `?color=Rojo` todavía no hay talle elegido, así que ningún color está deshabilitado y Rojo queda preseleccionado con su galería (esperado). Un color deshabilitado para un talle no se puede elegir (botón disabled, tachado). Si el cliente ya tenía un color y elige un talle que no lo habilita, el color se deselecciona y la galería vuelve a todas las fotos. Resultado: no probado (lógica cubierta con test unitario temporal 2026-11-11).
+ID: TC-COLIMG-39 — Caso: "reducir movimiento" activado. Tipo: a11y. Esperado: sin fundido, cambio instantáneo. Resultado: no probado.
+ID: TC-COLIMG-40 — Caso: precarga al pasar sobre un color (hover/foco) y en reposo (1,5 s). Tipo: perf. Esperado: al elegirlo la foto aparece sin skeleton visible. Resultado: no probado.
+ID: TC-COLIMG-41 — Caso: foto de la galería que falla (404). Tipo: failure. Esperado: no queda en blanco permanente ni bucle; el resto de la galería funciona. Resultado: no probado.
+ID: TC-COLIMG-42 — Caso: responsive de la galería y las muestras. Tipo: a11y/responsive. Pasos: 320, 375, 768, 1024 y 1440 px. Esperado: sin desbordes, miniaturas usables, flechas con foco visible, `aria-label` "Foto anterior/siguiente". Resultado: no probado.
+ID: TC-COLIMG-43 — Caso: producto con un solo color o sin variante Color. Tipo: edge. Esperado: sin errores; sin precarga de colores (se requieren 2 o más). Resultado: no probado.
+
+### Catálogo
+ID: TC-COLIMG-50 — Caso: filtrar por color en el catálogo y abrir un producto. Tipo: happy. Pasos: /products?color=Negro > click en una card. Esperado: la card muestra la foto del color si corresponde; el detalle abre `/product/:id?color=Negro` con ese color. Resultado: no probado.
+ID: TC-COLIMG-51 — Caso: filtro con varios colores (OR). Tipo: edge. Esperado: el detalle recibe el primer color del filtro que el producto realmente tiene; si no tiene ninguno, sin `?color=`. Resultado: no probado.
+ID: TC-COLIMG-52 — Caso: producto sin Color y filtro activo / sin filtro. Tipo: edge. Esperado: URL sin parámetro. Resultado: no probado.
+
+### Carrito y checkout
+ID: TC-COLIMG-60 — Caso: agregar al carrito un color con fotos. Tipo: happy. Esperado: el drawer muestra la foto del color elegido. Resultado: no probado.
+ID: TC-COLIMG-61 — Caso: carrito viejo del localStorage (ítems sin `imagesByOption`/`images`). Tipo: edge. Esperado: no rompe; muestra la foto de siempre y, tras `mergeFreshProduct`, se refresca con el producto vigente. Resultado: no probado.
+ID: TC-COLIMG-62 — Caso: ítem con varias unidades de colores distintos. Tipo: edge. Esperado: la foto es la del color de la primera unidad. Resultado: no probado.
+ID: TC-COLIMG-63 — Caso: el admin cambia las fotos/colores de un producto con el carrito abierto. Tipo: concurrencia. Esperado: tras la revalidación, `images` y `variants` quedan coherentes (sin foto de un color inexistente). Resultado: no probado.
+ID: TC-COLIMG-64 — Caso: resumen del checkout (`OrderSummaryCard`) y pantalla de resultado. Tipo: happy. Esperado: foto y color coherentes con el carrito; sin saltos de layout. Resultado: no probado.
+
+### Historial de compras ("Mis compras")
+ID: TC-COLIMG-70 — Caso: compra con un color con fotos. Tipo: happy. Esperado: miniatura del color comprado, nombre, pedido, fecha, muestra de color y talle, y precio. Resultado: no probado.
+ID: TC-COLIMG-71 — Caso: compra con varios colores. Tipo: edge. Esperado: lista de colores con "× cantidad" (solo si hay más de un color) y talles; foto del primer color. Resultado: no probado.
+ID: TC-COLIMG-72 — Caso: color sin fotos asignadas hoy, o cambiado/eliminado. Tipo: edge. Esperado: foto guardada en la compra (`product_image`). Resultado: no probado.
+ID: TC-COLIMG-73 — Caso: producto borrado o pausado. Tipo: edge. Esperado: foto guardada en la compra, sin error ni tarjeta rota. Resultado: no probado.
+ID: TC-COLIMG-74 — Caso: imagen rota (URL nueva y snapshot). Tipo: failure. Esperado: cae al snapshot y, si también falla, sin ícono de imagen rota ni bucle de errores. Resultado: no probado.
+ID: TC-COLIMG-75 — Caso: compra sin color (solo talle) o `units_config` null / forma vieja. Tipo: edge. Esperado: muestra los talles sin color; sin errores. Resultado: no probado.
+ID: TC-COLIMG-76 — Caso: polling cada 20 s con el modal abierto. Tipo: concurrencia. Esperado: las miniaturas no parpadean ni se re-descargan en cada ciclo. Resultado: no probado.
+
+### Seguridad del backend (`variants[].imagesByOption` en alta/edición de productos)
+ID: TC-COLIMG-80 — Caso: clave `__proto__` (también `constructor`, `prototype`). Tipo: security. Esperado: 400 "clave no permitida"; sin prototype pollution. Resultado: ok parcial (cubierto por `qa/unit/colorImages.test.js`, 617 tests backend ok; sin probar por HTTP real).
+ID: TC-COLIMG-81 — Caso: URL `data:`, `javascript:` o `http:`. Tipo: security. Esperado: 400 "debe ser una URL https de Cloudinary". Resultado: ok parcial (unit; sin HTTP real).
+ID: TC-COLIMG-82 — Caso: URL de otro host (incluye `res.cloudinary.com.evil.com`, credenciales `user:pass@`, puerto) o de otro cloud name. Tipo: security. Esperado: 400. Resultado: ok parcial (unit; sin HTTP real).
+ID: TC-COLIMG-83 — Caso: más de 10 fotos por color; más de 100 claves; clave de más de 100 caracteres; URL de más de 2000. Tipo: edge/security. Esperado: 400 con mensaje por límite. Resultado: ok parcial (unit; sin HTTP real).
+ID: TC-COLIMG-84 — Caso: `imagesByOption` en una variante que no es Color (Talle). Tipo: security. Esperado: 400 "Solo la variante Color admite imagesByOption". Resultado: ok parcial (unit; sin HTTP real).
+ID: TC-COLIMG-85 — Caso: clave que no existe en `options`; valor no array; elementos no string; mapa no objeto. Tipo: edge. Esperado: 400. Resultado: ok parcial (unit; sin HTTP real).
+ID: TC-COLIMG-86 — Caso: duplicados y claves con espacios. Tipo: edge. Esperado: normaliza (trim, sin duplicados, sin colores vacíos); el mapa vacío queda `undefined`. Resultado: ok parcial (unit; sin HTTP real).
+ID: TC-COLIMG-87 — Caso: PUT parcial con `variants` sin `images`. Tipo: edge. Esperado: se acepta (el backend no valida pertenencia a `images[]`); el front filtra por `images` al mostrar. Resultado: no probado.
+ID: TC-COLIMG-88 — Caso: sin token / usuario no admin. Tipo: security. Esperado: 401/403 como el resto de la escritura de productos. Resultado: no probado.
+
+### Cross-browser / device y build
+ID: TC-COLIMG-90 — Caso: galería, fundido y miniaturas en Chrome desktop, Safari iOS y Chrome Android. Tipo: cross-browser. Resultado: no probado.
+ID: TC-COLIMG-91 — Caso: análisis de color (canvas + CORS) en Safari iOS y Android. Tipo: cross-browser. Esperado: funciona o falla con elegancia (mensaje de error, asignación manual). Resultado: no probado.
+ID: TC-COLIMG-92 — Caso: build y tipos del front. Tipo: unit. Esperado: `tsc` y `vite build` sin errores. Resultado: ok 2026-11-11 (utils verificadas con 10 + 5 tests unitarios temporales, no versionados).
+ID: TC-COLIMG-93 — Caso: suite del backend. Tipo: unit. Esperado: verde. Resultado: ok 2026-11-11 (617 tests).
+ID: TC-COLIMG-94 — Caso: foto no-Cloudinary no asignable a un color. Tipo: edge/failure. Pre-condición: producto con color y una foto pegada por URL externa (ej. https://ejemplo.com/a.jpg). Pasos: 1. Pestaña Variantes > Fotos por color. 2. Mirar la fila de esa foto. 3. Guardar el producto. Esperado: chips de color deshabilitados con el texto "Solo las fotos subidas a Cloudinary pueden asociarse a un color; esta quedará como común"; el guardado no manda esa URL en `imagesByOption` y no da 400. Resultado: no probado.
+ID: TC-COLIMG-95 — Caso: el backend rechaza `imagesByOption` (400). Tipo: failure. Esperado: en la vista previa aparece "No pudimos guardar las fotos por color. Revisá que las fotos asignadas a un color estén subidas a Cloudinary y que el color siga existiendo." (no el código crudo). Resultado: no probado.
+ID: TC-COLIMG-96 — Caso: vaciar el campo URL de una foto con colores asignados y pegar otra. Tipo: edge. Esperado: la foto nueva conserva los colores de la anterior; si el campo queda vacío al guardar, esa foto se descarta y sus asignaciones se podan. Resultado: no probado.
+ID: TC-COLIMG-97 — Caso: "Sugerir colores" con varias fotos y "Reintentar" en una que falló. Tipo: concurrencia. Esperado: el reintento no corta el lote; ninguna foto queda en "Analizando…" para siempre; "Cancelar" deja las fotos sin spinner. Resultado: no probado.
+ID: TC-COLIMG-98 — Caso: Mis compras con producto cuya foto ya no existe en Cloudinary. Tipo: failure. Esperado: se ve la imagen de respaldo, sin parpadeo ni pedidos repetidos en la pestaña Red. Resultado: no probado.
+ID: TC-COLIMG-99 — Caso: foto asignada solo a un color que se quitó de la variante. Tipo: edge. Esperado: la fila muestra "Común para todos" activo (sin chips colgados). Resultado: no probado.
+
+### Matriz de cobertura — Fotos por color
+| Módulo | happy | edge | failure | security | a11y/responsive | concurrencia |
+|---|---|---|---|---|---|---|
+| Admin asignación | 03-06 | 01-02, 07-12 | 13 | - | - | - |
+| Admin sugerencia | 20 | 21, 23, 26 | 22 | - | - | 24, 25 |
+| Detalle | 30, 31, 35 | 32, 34, 37, 38, 43 | 41 | 36 | 39, 42 | 33 |
+| Catálogo | 50 | 51, 52 | - | - | - | - |
+| Carrito/checkout | 60, 64 | 61, 62 | - | - | - | 63 |
+| Historial | 70 | 71-73, 75 | 74 | - | - | 76 |
+| Backend | - | 85-87 | - | 80-84, 88 | - | - |
+| Cross-browser | 90 | - | 91 | - | - | - |
+
+## Casos — Auditoría integral UX/consistencia (2026-11-14)
+
+Alcance: correcciones de la auditoría del 2026-11-14 (404, detalle mobile, carrito, SEO, textos). No cubre pagos ni escritura del panel (no se modificaron).
+Pre-condiciones: front en `localhost:5173`. Local se probó SIN backend (catálogo no disponible): detalle, home y contenido salen de Supabase. Recorrido de solo lectura en `https://liaa.com.ar` (versión desplegada, sin estos cambios) con admin y usuario de prueba.
+
+ID: TC-AUD-01 — Caso: URL inexistente (`/pagina-inexistente`). Tipo: failure. Esperado: se ve "No encontramos esta página" con header y footer, sin loader colgado; título "Página no encontrada"; meta `robots: noindex`. Resultado: ok 2026-11-14 (Playwright, 1440).
+ID: TC-AUD-02 — Caso: subruta inexistente del panel (`/admin/loquesea`). Tipo: edge. Esperado: con sesión admin vuelve a `/admin`; sin sesión, al inicio. Resultado: ok sin sesión 2026-11-14; con sesión admin no probado.
+ID: TC-AUD-03 — Caso: detalle de producto con 7 fotos a 375 px (`/product/53`). Tipo: a11y/responsive. Esperado: galería y panel miden el ancho de la pantalla (345 px), título en dos líneas, flecha derecha visible, ningún elemento fuera del viewport salvo la tira de miniaturas (scroll propio). Resultado: ok 2026-11-14 (antes: 512 px).
+ID: TC-AUD-04 — Caso: botón de WhatsApp vs barra fija de compra a 375 px. Tipo: a11y/responsive. Esperado: el botón queda por encima de la barra (no tapa "Agregar al carrito"). Resultado: ok 2026-11-14 (borde inferior 656 px, barra desde 682 px).
+ID: TC-AUD-05 — Caso: colores del detalle con el tema activo. Tipo: happy. Esperado: "Comprar ahora", "Agregar al carrito", guía de talles, pestaña, miniatura y punto activos en el color de botones del tema (mismo que "Leer más"). Resultado: ok 2026-11-14 (1440 y 375). Con otros temas: no probado.
+ID: TC-AUD-06 — Caso: carrito abierto + tecla Escape. Tipo: a11y. Esperado: se cierra; cerrado tiene `inert`; abierto `role="dialog"`. Resultado: ok 2026-11-14.
+ID: TC-AUD-07 — Caso: Escape con el modal de variantes o de login abierto sobre el carrito. Tipo: edge. Esperado: cierra solo el modal, el carrito sigue abierto. Resultado: no probado.
+ID: TC-AUD-08 — Caso: canonical por página. Tipo: happy. Esperado: una sola etiqueta canonical, con dominio `liaa.com.ar` y la ruta de la página. Resultado: ok 2026-11-14 (`/about`).
+ID: TC-AUD-09 — Caso: `/checkout` sin sesión y con carrito. Tipo: edge. Esperado: título "Checkout | LIA by Damiana Bella" y `h1` "Finalizar compra" (oculto visualmente). Resultado: ok 2026-11-14.
+ID: TC-AUD-10 — Caso: Contacto. Tipo: happy. Esperado: textos en voseo, dirección igual a la del footer, solo íconos de redes configuradas. Resultado: ok 2026-11-14 (solo TikTok configurado).
+ID: TC-AUD-11 — Caso: footer con descripción de varios párrafos. Tipo: edge. Esperado: cada párrafo en su línea. Resultado: ok 2026-11-14 (`white-space: pre-line`).
+ID: TC-AUD-12 — Caso: Admin > Productos, columna Precio. Tipo: happy. Esperado: `$69.000`. Resultado: no probado en navegador (requiere sesión admin local); cubierto por `tsc` y build.
+ID: TC-AUD-13 — Caso: build, tipos y lint. Tipo: unit. Esperado: `tsc -b` y `vite build` sin errores. Resultado: ok 2026-11-14. Lint: 14 errores y 6 warnings preexistentes (antes 17 y 6), ver pendientes.
+ID: TC-AUD-14 — Caso: recorrido de solo lectura en producción: 17 pantallas del panel a 1440 y 375, checkout hasta el paso Pago, Mis compras. Tipo: happy. Esperado: sin desborde horizontal ni errores de consola o de red. Resultado: ok 2026-11-14 (versión desplegada).
+
+## Casos — Pendientes de la auditoría UX (2026-11-14, tarde)
+
+Alcance: og-image + robots.txt, cards como enlaces, confirmación de cierre de sesión, paginado del panel, peso tipográfico de la descripción. Los datos (categorías mezcladas, colores repetidos del producto 53) se corrigen desde el panel y no tienen caso acá.
+Pre-condiciones: front en `localhost:5179` sin backend; catálogo, sesión y tipografía simulados con `page.route` (Playwright MCP).
+
+ID: TC-AUD-15 — Caso: card del catálogo, desktop 1440. Tipo: happy. Esperado: foto y "Leer más" son `<a href="/product/:id">`; la foto tiene `tabindex=-1`; "Leer más" tiene `aria-label` "Leer más sobre <nombre>", sin subrayado y centrado. Resultado: ok 2026-11-14.
+ID: TC-AUD-16 — Caso: Ctrl+clic en "Leer más". Tipo: edge. Esperado: abre el detalle en otra pestaña y la actual sigue en `/products`. Resultado: ok 2026-11-14.
+ID: TC-AUD-17 — Caso: clic simple en la foto (desktop). Tipo: happy. Esperado: navega al detalle dentro de la SPA. Resultado: ok 2026-11-14.
+ID: TC-AUD-18 — Caso: tap en la foto, 375 px táctil, card con 2 fotos. Tipo: edge. Esperado: alterna a la segunda foto y NO navega. Resultado: ok 2026-11-14.
+ID: TC-AUD-19 — Caso: tap en la foto, 375 px táctil, card con 1 foto. Tipo: edge. Esperado: abre el detalle. Resultado: ok 2026-11-14.
+ID: TC-AUD-20 — Caso: vista previa del admin (Productos > Vista previa) con clic en la card. Tipo: edge. Esperado: cambia a la vista de detalle de la preview sin salir de la página. Resultado: no probado (requiere sesión admin local).
+ID: TC-AUD-21 — Caso: Cerrar sesión desde el menú de perfil (desktop) → Cancelar. Tipo: happy. Esperado: diálogo "Cerrar sesión" con Cancelar / Cerrar sesión; al cancelar la sesión sigue y no se llama a `/api/auth/logout`. Resultado: ok 2026-11-14.
+ID: TC-AUD-22 — Caso: Cerrar sesión desde el menú de perfil → confirmar. Tipo: happy. Esperado: una sola llamada a `/api/auth/logout`, aparece "Iniciar sesión". Resultado: ok 2026-11-14.
+ID: TC-AUD-23 — Caso: Cerrar sesión desde el menú mobile (375 px). Tipo: a11y/responsive. Esperado: el menú lateral se cierra, el diálogo entra en pantalla y al confirmar cierra la sesión. Resultado: ok 2026-11-14.
+ID: TC-AUD-24 — Caso: Cerrar sesión desde el sidebar del panel. Tipo: happy. Esperado: Cancelar deja en `/admin` sin llamar a logout; confirmar cierra la sesión y vuelve al inicio. Resultado: ok 2026-11-14 (sesión admin simulada).
+ID: TC-AUD-25 — Caso: Escape o clic fuera del diálogo de cierre de sesión. Tipo: edge. Esperado: se cierra sin cerrar la sesión. Resultado: no probado.
+ID: TC-AUD-26 — Caso: tablas del panel con más de 20 filas (Ventas, Stock, Productos, Usuarios, Despachos, Arrepentimientos). Tipo: happy. Esperado: 20 filas por página y paginador visible. Resultado: no probado en navegador (requiere backend/sesión admin local); cubierto por `tsc` y build.
+ID: TC-AUD-27 — Caso: tipografía publicada con peso 700. Tipo: edge. Esperado: el layout queda en 700 y los párrafos de la descripción en 500. Resultado: ok 2026-11-14 (valores calculados por el navegador).
+ID: TC-AUD-28 — Caso: `/robots.txt` y `/og-image.jpg`. Tipo: happy. Esperado: 200, robots excluye `/admin`, `/checkout`, `/auth/`; imagen 1200×630 `image/jpeg`. Resultado: ok 2026-11-14 en local. En producción: verificar tras el deploy con el depurador de Facebook o pegando el link en WhatsApp (WhatsApp cachea la vista previa vieja).
+ID: TC-AUD-29 — Caso: spec `e2e/catalog-filters-card-links.spec.ts`. Tipo: unit/e2e. Esperado: pasa en chromium y mobile. Resultado: no ejecutado: el runner de Playwright falla al cargar cualquier spec de este repo ("did not expect test.describe() to be called here", también en specs existentes); los mismos casos se verificaron a mano (TC-AUD-15..19).
+
+## Casos — Splash de marca (2026-11-14)
+
+Pre-condición: `sessionStorage` sin la marca `lia:brand-splash-seen` (pestaña nueva o borrarla a mano).
+
+ID: TC-SPL-01 — Caso: primera entrada a `/` en escritorio (1440). Tipo: happy. Esperado: fondo oscuro, letras "LIA" entran una tras otra, anillos y línea dorados; a los ~2,2 s la palabra vuela al logo del navbar y queda el logo real, sin duplicado. Resultado: ok 2026-11-14 (palabra aterrizada centrada sobre el logo: 39 px de ancho sobre un logo de 59 px).
+ID: TC-SPL-02 — Caso: primera entrada en 375 px y 320 px. Tipo: edge. Esperado: nada se corta ni hay scroll horizontal; el vuelo termina en el logo del header. Resultado: ok 2026-11-14 (375 en `/`, 320 en `/about`).
+ID: TC-SPL-03 — Caso: recargar en la misma pestaña. Tipo: happy. Esperado: no se repite el splash de marca; se ve la pantalla de carga habitual. Resultado: ok 2026-11-14.
+ID: TC-SPL-04 — Caso: sistema con "reducir movimiento". Tipo: a11y. Esperado: no se muestra el splash de marca. Resultado: ok 2026-11-14.
+ID: TC-SPL-05 — Caso: entrada directa a una ruta sin navbar (`/auth/reset-password`). Tipo: edge. Esperado: el splash se desvanece y no queda colgado ni bloqueado el scroll. Resultado: ok 2026-11-14 (se retira a los ~3,2 s).
+ID: TC-SPL-06 — Caso: mientras dura el splash. Tipo: happy. Esperado: sin scroll de fondo y logo del navbar oculto; al terminar se restauran. Resultado: ok 2026-11-14.
+ID: TC-SPL-07 — Caso: red lenta (Slow 3G en DevTools). Tipo: failure. Esperado: el splash espera la carga, pero nunca más de 6 s. Resultado: no probado.
+ID: TC-SPL-08 — Caso: parallax con el mouse en escritorio. Tipo: happy. Esperado: la perspectiva sigue al puntero. Resultado: no probado.
+ID: TC-SPL-09 — Caso: Safari iOS y Android reales. Tipo: cross-browser. Esperado: igual que TC-SPL-02. Resultado: no probado.
+ID: TC-SPL-10 — Caso: primera entrada directa a `/admin` con sesión admin. Tipo: edge. Esperado: el splash se desvanece (no hay logo de destino). Resultado: no probado (requiere backend local).
+
+## Casos — Carrito compartido entre dispositivos (2026-11-14)
+
+Pre-condición: backend con `/api/cart` y script SQL `2026-11-14_create_carts.sql` aplicado. Los resultados "ok" de abajo son con dos navegadores (375 px y 1440 px), sesión y `/api/cart` simulados y productos reales leídos de Supabase; falta repetirlos con el backend real.
+
+ID: TC-CART-01 — Caso: con sesión en el celular, agregar un producto. Tipo: happy. Esperado: se guarda en la cuenta con talle y color. Resultado: ok 2026-11-14 (simulado).
+ID: TC-CART-02 — Caso: abrir la tienda en la computadora con la misma cuenta y carrito vacío. Tipo: happy. Esperado: aparece el producto agregado en el celular. Resultado: ok 2026-11-14 (simulado).
+ID: TC-CART-03 — Caso: agregar otro producto en la computadora y volver a la pestaña del celular. Tipo: happy. Esperado: el celular muestra los dos sin recargar. Resultado: ok 2026-11-14 (simulado).
+ID: TC-CART-04 — Caso: quitar un producto en la computadora y recargar el celular. Tipo: edge. Esperado: el producto quitado no reaparece. Resultado: ok 2026-11-14 (simulado).
+ID: TC-CART-05 — Caso: sin sesión, agregar un producto e iniciar sesión en una cuenta que ya tiene carrito. Tipo: edge. Esperado: antes de iniciar sesión no se guarda nada en el servidor; después quedan los productos de ambos carritos. Resultado: ok 2026-11-14 (simulado).
+ID: TC-CART-06 — Caso: cerrar sesión. Tipo: happy. Esperado: el carrito del navegador queda vacío y el de la cuenta intacto. Resultado: ok 2026-11-14 (simulado).
+ID: TC-CART-07 — Caso: backend caído o sin la tabla. Tipo: failure. Esperado: el carrito sigue funcionando en ese navegador, sin errores visibles. Resultado: no probado.
+ID: TC-CART-08 — Caso: agregar un producto y cerrar la pestaña antes de 1 segundo. Tipo: concurrency. Esperado: el cambio queda guardado (guardado al ocultar la pestaña). Resultado: no probado.
+ID: TC-CART-09 — Caso: terminar una compra en un dispositivo. Tipo: happy. Esperado: el carrito queda vacío también en el otro. Resultado: no probado.
+ID: TC-CART-10 — Caso: producto del carrito guardado que pasó a inactivo. Tipo: edge. Esperado: no aparece al traer el carrito. Resultado: no probado.
+ID: TC-CART-11 — Caso: todo lo anterior con backend real, Safari iOS y Android. Tipo: cross-browser. Resultado: no probado.
+ID: TC-CART-12 — Caso: sesión de admin. Tipo: permisos. Esperado: no se sincroniza ningún carrito. Resultado: no probado.

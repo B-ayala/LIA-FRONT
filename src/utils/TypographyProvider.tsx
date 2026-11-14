@@ -99,6 +99,10 @@ export const DEFAULT_TYPOGRAPHY: TypographyConfig = {
 
 type PublishState = 'idle' | 'saving' | 'saved' | 'error';
 
+// El peso del panel define el carácter de la marca, pero en párrafos largos un 600/700
+// cansa la lectura: los textos de lectura (descripciones) lo usan con este tope.
+const MAX_READING_FONT_WEIGHT = 500;
+
 // ─── Context shape ────────────────────────────────────────────────────────────
 
 interface TypographyContextValue {
@@ -223,6 +227,7 @@ export const TypographyProvider = ({ children }: { children: ReactNode }) => {
   const userLayoutStyle = useMemo<CSSProperties>(() => ({
     fontFamily: activeFont.family,
     fontWeight: config.fontWeight,
+    ['--font-weight-reading' as string]: Math.min(config.fontWeight, MAX_READING_FONT_WEIGHT),
     letterSpacing: config.letterSpacing === 0 ? 'normal' : `${config.letterSpacing}em`,
     lineHeight: config.lineHeight,
   }), [activeFont.family, config.fontWeight, config.letterSpacing, config.lineHeight]);

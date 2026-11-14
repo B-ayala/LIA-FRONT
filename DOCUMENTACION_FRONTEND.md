@@ -41,6 +41,7 @@ El frontend obtiene datos de **dos fuentes**:
 | Estado | `zustand` 5 | stores globales (`auth`, `cart`, `admin`) |
 | UI kit | `@mui/material` 7 + `@emotion/react`/`styled` | componentes + theming + CSS-in-JS |
 | Animación | `framer-motion` 12 | transiciones / microinteracciones |
+| Color de imágenes | `colorthief` 3.5.0 | sugerencia de color por foto en el admin (import dinámico, chunk `colorthief`) |
 | Iconos | `lucide-react`, `react-icons` | iconografía |
 | Formularios | `react-hook-form` 7 | formularios controlados |
 | SEO | `react-helmet-async` 3 | `<head>` por ruta (componente `SEO`) |
@@ -114,6 +115,7 @@ src/
 │   ├── Footer/                 # pie de página (lee footerInfo)
 │   ├── Modal/                  # Modal + ConfirmationModal (sistema de modales)
 │   ├── InitialLoad/            # InitialLoadProvider + pantalla de carga inicial
+│   ├── BrandSplash/            # Splash de marca (1ª entrada de la sesión): lo monta InitialLoadProvider y vuela al logo marcado con data-brand-anchor
 │   ├── NavigationLoad/         # NavigationLoadProvider + pantalla de carga entre rutas
 │   ├── SEO/                    # SEO.tsx (react-helmet-async)
 │   ├── VariantTable/           # tabla de variantes
@@ -154,9 +156,9 @@ src/
     ├── store/adminStore.ts     # estado del panel (products, users, carousel, about, footer)
     ├── styles/adminShared.css  # estilos compartidos del admin
     ├── components/             # CarouselManager, BannerEditor, CloudinaryImagePicker, CloudinaryStorageUsage,
-    │                           #   FeaturedProductsManager, ProductGallery, ProductModal, ProductTable,
+    │                           #   FeaturedProductsManager, ProductModal, ProductTable,
     #   SizeForm (alta-edición de talles del catálogo)
-    └── pages/                  # Dashboard, Products, ProductPreview, Users, Sales, Dispatches, Sizes, AboutEditor,
+    └── pages/                  # Products, ProductPreview, Users, Sales, Dispatches, Sizes, AboutEditor,
                                 #   FooterEditor, HomeManager, CloudinaryManager, ThemesManager
 ```
 
@@ -248,6 +250,7 @@ guards quedan **eager** (son wrappers siempre presentes).
 | Admin | `AdminLayout` | `AdminProtectedRoute` | `/admin` (index → HomeManager), `home`, `products`, `stock`, `sizes`, `users`, `about`, `site-config`, `cloudinary`, `themes`, `sales`, `dispatches` |
 | Público | `UserLayout` | — | `/`, `/products`, `/product/:id`, `/checkout`, `/checkout/result`, `/contact`, `/about` |
 
+- Cualquier URL que no coincide con una ruta cae en `path="*"` → `users/pages/notFound/NotFound` (dentro de `UserLayout`, con `noindex`). Dentro de `/admin`, una subruta inexistente redirige a `/admin`.
 - `AdminProtectedRoute` valida `authStore.isAuthenticated` (rol admin).
 - `InitialRouteReady` envuelve ciertas rutas para coordinarse con la pantalla de carga inicial.
 - `RouteFallback` es el spinner de `Suspense` (usa variables de color del sistema, sin paleta nueva).
@@ -289,10 +292,12 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
 
 ### 6.2 Catálogo
 - `Home` lee de Supabase (`fetchFeaturedProducts`). `Products` (/products) pide al backend `GET /api/products/catalog` (público, `catalogService.fetchCatalogPage`): el servidor ordena, filtra por talle/color y pagina ("Ver más" con offset/hasMore). Orden y filtros viven en la URL (`sort`, `size`, `color` repetibles + `category`/`subcategory`/`subsubcategory`); la lógica pura está en `utils/catalogFilters.ts` y la UI en `users/components/CatalogFilters/` (bottom sheet MUI lazy en mobile, chips en línea en desktop). Las opciones de talle/color salen de `facets` de la respuesta.
+- `ProductCard`: la foto y "Leer más" son `<Link>` al detalle (clic medio, Ctrl+clic y rastreo de buscadores); la foto queda fuera del tabulado. En touch el tap en la foto alterna a la segunda foto (`preventDefault`); con `onReadMore` (vista previa del admin) se intercepta la navegación.
   Caché en memoria stale-while-revalidate (`utils/swrCache.ts`, clave canónica en `catalogFilters.canonicalCatalogKey`, instancias en `catalogService`): TTL fresco de 60 s (`CATALOG_CACHE_TTL_MS`), hasta 50 entradas (LRU), dedup de requests en vuelo, solo respuestas válidas, con generación para que una respuesta anterior a una invalidación no quede como fresca (también los facets, que se guardan por categoría). El árbol de categorías tiene su propia instancia en `services/categoryTree.ts` (mismo TTL; `peekCategoriesTree()` síncrono para calcular la clave sin red, `loadCategoriesTree()` rechaza ante un error de Supabase en vez de cachear `[]`; `productService.fetchCategoriesTree` lo traduce a `[]` para NavBar y ProductModal). Si el árbol falla, el catálogo muestra el error con "Reintentar" y no pide ninguna página. `invalidateCatalogCache()` marca vencidas páginas, facets y árbol (lo usan "Reintentar" y las mutaciones). Las revalidaciones en segundo plano y el refetch tras invalidar/"Reintentar" salen con `cache: 'no-cache'` (revalida con ETag); la carga normal no.
   Entre pestañas: `announceCatalogChanged()` (tras cada mutación de producto o categoría confirmada por el backend) invalida la caché local y avisa por `BroadcastChannel('catalog-sync')` (`utils/tabChannel.ts`, no-op si el navegador no lo soporta; mensaje `{type:'catalog-invalidated', origin}` validado al recibir, sin eco). La pestaña que recibe invalida y, si está visible, revalida la primera página sin skeleton; si está oculta, queda vencida y se revalida al volver (`useRefetchOnVisible` sin intervalo mínimo: manda la frescura de la caché). La orquestación vive en `users/pages/products/useCatalogProducts.ts`.
   Atraso máximo real de precio/stock con las capas actuales: ~120 s en el peor caso (servidor 20 s + caché HTTP hasta 40 s + front 60 s), hasta que se reduzca desde el backend; el checkout valida precio y stock contra el servidor.
 - `ProductDetail` lee el producto (`fetchProductById`) y delega el render en `ProductDetailView`.
+  Fotos por color (flujo en `docs/flows/flow-fotos-por-color.md`): `variants[].imagesByOption` de la variante Color. `utils/imagesByColor.ts` arma la galería (color sin fotos o sin mapa = todas; comunes = fotos sin color); `useProductGallery` + `ProductGallery` la muestran con fundido (índice a 0 al cambiar de color, precarga al pasar sobre el color y en reposo, sin fundido con "reducir movimiento"). El catálogo abre el detalle con `?color=` (`colorSelection.buildProductDetailPath`; el detalle solo acepta un valor único que exista). Carrito (`CartDrawer`, `OrderSummaryCard`) y "Mis compras" (`PurchaseItemSummary`, `purchaseColors`) usan la foto del color; sin foto vigente cae a `product_image`. `cartStore.mergeFreshProduct` refresca también `images`.
 - Admin: en `ProductModal` "Ver vista previa" no guarda; navega a `/admin/products/preview` con el
   borrador (router state), que muestra `ProductGrid` + `ProductDetailView` (`preview`) y persiste
   (`createProduct`/`updateProduct`) recién en "Confirmar".
@@ -378,6 +383,7 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
    el 3er paso es "Listo para retiro" si el envío es `local`, "Despachado" en otro caso). Mientras
    el modal está abierto se re-consulta cada 20 s (polling silencioso, pausado con la pestaña oculta;
    no hay Realtime porque la lectura va por el backend, no por Supabase).
+6. Con sesión de usuario, el carrito además se comparte entre dispositivos (`useCartAccountSync`, montado en `App`; flujo en `docs/flows/flow-carrito-compartido.md`): `GET /api/cart` al entrar y al volver a la pestaña, `PUT /api/cart` en cada cambio. Al cerrar sesión se quita del navegador.
 
 ### 6.4 Admin
 - `Products`: CRUD vía API (`/products`), imágenes vía Cloudinary firmado. Al abrir un producto
@@ -386,6 +392,7 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
   `409 PRODUCT_CHANGED` se relee el producto, se conserva el borrador salvo el stock por talle
   (`rebaseDraftOnFresh`) y se pide confirmar de nuevo. Productos sin stock por talle: al editar no
   se envía `stock` (el formulario lo muestra en solo lectura); al crear se envía explícito.
+- `ProductModal` > Variantes > "Fotos por color" (`admin/components/ColorImageAssignment/`): asigna fotos a colores o las marca comunes; "Sugerir colores" (`utils/imageColors.ts`, Color Thief cargado con import dinámico, de a 2 fotos, solo Cloudinary, cancelable) propone y nunca aplica solo. Al quitar un color con fotos pide confirmación (`useColorRemovalConfirm`); al guardar, `variantMapsPrune` poda `imagesByOption` y `colorsByOption`. Editar la URL de una foto conserva sus asignaciones. El backend valida en `schemas/variantSchema.js` + `utils/colorImages.js`.
 - `Sizes` (`/admin/sizes`): catálogo global de talles (crear, editar tipo/prenda/nombre/medidas, activar/desactivar
   con confirmación; no hay borrado; filtros por tipo, prenda y estado). La prenda es opcional (`garment`, hasta 30
   caracteres; vacío = sin prenda): una "M" de camisa mide distinto que una "M" de saco. El nombre del talle es el valor
@@ -476,7 +483,7 @@ Copiar `.env.example` a `.env.local` en la raíz del repo. **Nunca commitearlo.*
 ### 7.2 Build / chunking (`vite.config.ts`)
 - Plugins: `react()` + `imagetools()`.
 - `manualChunks` separa vendors: `mui`, `router`, `supabase`, `query`, `motion`, `icons`,
-  `react-vendor`, `vendor`. Mejora el caching y evita un único bundle gigante.
+  `react-vendor`, `vendor`. `colorthief` va en un chunk aparte que solo se descarga al pedir sugerencias de color. Mejora el caching y evita un único bundle gigante.
 
 ### 7.3 TypeScript
 - `tsconfig.json` (referencias) → `tsconfig.app.json` (app) + `tsconfig.node.json` (config de build).

@@ -5,6 +5,50 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 
 ## [Unreleased]
 
+### Added
+- Carrito compartido entre dispositivos para quien inició sesión (`useCartAccountSync`, `cartService`): se lee de la cuenta al entrar y al volver a la pestaña, y se guarda en cada cambio. Requiere el backend con `/api/cart`.
+- Splash de marca en la primera entrada de cada sesión (`BrandSplash`): "LIA" con animación 3D que vuela hasta el logo del navbar. En recargas y con "reducir movimiento" sigue la pantalla de carga anterior.
+- `public/og-image.jpg` (1200×630, logo LIA): las vistas previas en WhatsApp y redes ya muestran imagen; `og:image:width/height/alt` en `index.html`.
+- `public/robots.txt`: permite el sitio y excluye `/admin`, `/checkout` y `/auth/`.
+- Cerrar sesión pide confirmación (menú de perfil, menú mobile y sidebar del panel) con el `ConfirmationModal` existente (`useLogoutConfirmation`).
+- Página "No encontramos esta página" para URLs inexistentes (con `noindex` y accesos a Inicio y Productos). En el panel, una subruta inexistente vuelve a `/admin`.
+
+### Changed
+- Al cerrar sesión, el carrito de la cuenta se quita del navegador (queda guardado en la cuenta y vuelve al iniciar sesión). El carrito de quien nunca inició sesión no cambia.
+- Splash de marca con los colores del logo (blanco sobre negro).
+- Cards del catálogo: la foto y "Leer más" son enlaces reales (`<a href>`): admiten clic medio / Ctrl+clic y los rastrean los buscadores. En touch, tocar la foto sigue alternando a la segunda foto; si la card tiene una sola foto, abre el detalle.
+- Panel: todas las tablas paginan de a 20 (antes Ventas, Stock, Despachos y Arrepentimientos de a 50 y Productos y Usuarios de a 5).
+
+### Fixed
+- Detalle de producto: la descripción y las características usan como máximo peso 500 aunque en "Temas / Tipografía" se elija Semi Bold o Bold (antes quedaban enteras en negrita, poco legibles). El resto del sitio sigue usando el peso elegido.
+- Una URL inexistente dejaba la pantalla de carga inicial colgada para siempre (ninguna ruta completaba la tarea `route`).
+- Detalle de producto (mobile): con muchas miniaturas, la galería y el panel de compra se ensanchaban más que la pantalla y se cortaban el título, la flecha derecha y los puntos (columnas `minmax(0, 1fr)`).
+- Detalle de producto (mobile): el botón flotante de WhatsApp ya no tapa "Agregar al carrito" en la barra fija inferior.
+- Detalle de producto: botones, pestaña activa, miniatura y talle seleccionados usan el color del tema (`--button-dark`) en vez de negro y azul fijos, igual que las cards del catálogo.
+- Carrito: se cierra con Escape, se anuncia como diálogo y, cerrado, no recibe foco (`inert`); los botones − / + tienen área tocable de 40 px.
+- SEO: canonical y Open Graph apuntan a `https://liaa.com.ar` (antes `damiana-bella.vercel.app`) y se quitó el canonical fijo de `index.html`, que se duplicaba con el de cada página.
+- Checkout: la pantalla "Tenés que iniciar sesión" ahora tiene título de pestaña y `h1` propios.
+- Nosotros: sin título cargado, el `h1` ya no queda vacío (usa "Quiénes somos" solo para lectores de pantalla).
+- Footer: la descripción respeta los saltos de línea cargados en el admin (antes se pegaban los párrafos: "Lía.Creemos").
+- Contacto: la dirección sale de la configuración del sitio (antes estaba fija en el código y no coincidía con el footer) y solo se muestran los íconos de las redes configuradas.
+- Textos: voseo unificado en Contacto, login, detalle y panel ("Tenés", "Escribinos", "Administrá", "No podés"), "Iniciar sesión" y "¿Quiénes somos?" con tilde y signos.
+- Admin > Productos: el precio se muestra con separador de miles (`$69.000`), igual que en Ventas.
+
+### Removed
+- Código muerto del panel: `admin/pages/Dashboard` y `admin/components/ProductGallery` (sin ruta ni referencias; el segundo usaba `confirm()` nativo).
+
+### Added
+- Fotos por color en la tienda: el detalle muestra las fotos del color elegido (fundido suave, precarga al pasar sobre el color), el catálogo abre el detalle con el color filtrado, y el carrito, el resumen de compra y "Mis compras" muestran la foto y las muestras de color comprado.
+- Admin > Productos > Variantes > "Fotos por color": asignar cada foto a uno o más colores o marcarla como común, con "Sugerir colores" opcional (Color Thief, solo bajo demanda y nunca se aplica sola; chunk lazy, dependencia `colorthief` 3.5.0). Confirmación al quitar un color con fotos asignadas. Sin asignación, el producto se ve como antes. Requiere el backend con `variants[].imagesByOption`.
+
+### Fixed
+- Historial de compras: una foto de producto que ya no existe en Cloudinary muestra la imagen de respaldo una sola vez, sin parpadear ni repetir pedidos.
+- Admin > Fotos por color: "Reintentar" el análisis de una foto ya no corta el análisis del resto (quedaban en "Analizando…"); al cancelar o relanzar, las fotos pendientes vuelven a un estado coherente.
+- Admin > Fotos por color: vaciar el campo URL de una foto y pegar otra conserva sus colores asignados. Las fotos que no son de Cloudinary no se pueden asociar a un color (quedan como comunes), y si el servidor rechaza las fotos por color se muestra un mensaje claro.
+- Detalle de producto: al elegir un talle que no habilita el color seleccionado, el color se deselecciona (la galería no queda en un color no comprable); sin parpadeo al volver a una foto ya vista y la precarga al pasar sobre un color se limita a 2 fotos.
+- Admin > Productos: al quitar un color de la variante Color se podan también los colores quitados de `colorsByOption` de cada talle (una entrada que queda vacía se descarta) y las fotos asignadas que ya no existen.
+- Catálogo: la primera carga ya no muestra "No pudimos cargar los productos" cuando el backend estaba dormido (Render tarda hasta ~1 min en despertar). Reintenta solo hasta 3 veces con el skeleton visible; el error aparece únicamente si fallan todos (los errores 400 de contrato no se reintentan).
+
 ### Changed
 - Catálogo (desktop): los filtros de talle y color pasan a una fila compacta junto a "Ordenar por", con desplegables animados (fade + deslizamiento, contador de seleccionados, cierre con Escape o clic afuera). Se desactivan las animaciones con "reducir movimiento". En mobile no cambia (bottom sheet).
 - Checkout: rediseño visual de los pasos Entrega y Pago, el resumen y la pantalla de resultado. Opciones de pago y entrega como tarjetas con selección marcada, stepper con tramos completados, títulos y montos con jerarquía tipográfica, botón principal con sombra y elevación, campos de 52 px, y animaciones cortas de entrada (pasos, avisos, errores, resumen y resultado) que se desactivan con "reducir movimiento".

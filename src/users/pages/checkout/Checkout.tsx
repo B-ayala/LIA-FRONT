@@ -119,6 +119,7 @@ const LoginGate = () => {
   const [showAuthModal, setShowAuthModal] = useState(false);
   return (
     <div className="checkout-gate">
+      <h1 className="sr-only">Finalizar compra</h1>
       <p className="checkout-gate__text">Tenés que iniciar sesión para continuar con la compra.</p>
       <div className="checkout-gate__action">
         <PrimaryPillButton onClick={() => setShowAuthModal(true)}>Iniciar sesión</PrimaryPillButton>
@@ -164,7 +165,14 @@ const Checkout = () => {
     );
   }
 
-  if (!currentUser) return items.length === 0 ? null : <LoginGate />;
+  if (!currentUser) {
+    return items.length === 0 ? null : (
+      <>
+        {CHECKOUT_SEO}
+        <LoginGate />
+      </>
+    );
+  }
 
   return (
     <>

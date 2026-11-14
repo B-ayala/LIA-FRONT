@@ -6,6 +6,7 @@ import { getAdminUsers, deleteAdminUser, updateUserRole, updateUserPurchaseAcces
 import ConfirmationModal from '../../../components/common/Modal/ConfirmationModal';
 import LiaLoader from '../../../components/common/LiaLoader/LiaLoader';
 import { usePagination } from '../../../hooks/usePagination';
+import { ADMIN_PAGE_SIZE } from '../../../utils/serverPagination';
 import { extractErrorMessage } from '../../../utils/errorMessage';
 import './Users.css';
 
@@ -49,7 +50,7 @@ const Users = () => {
     );
 
     const { currentPage, setCurrentPage, totalPages, paginated: paginatedUsers } = usePagination(filteredUsers, {
-        itemsPerPage: 5,
+        itemsPerPage: ADMIN_PAGE_SIZE,
         resetDeps: [searchTerm],
     });
 
@@ -59,7 +60,7 @@ const Users = () => {
                 isOpen: true,
                 status: 'error',
                 title: 'Acción no permitida',
-                message: 'No puedes eliminar tu propia cuenta.',
+                message: 'No podés eliminar tu propia cuenta.',
             });
             return;
         }
@@ -68,7 +69,7 @@ const Users = () => {
                 isOpen: true,
                 status: 'error',
                 title: 'Acción no permitida',
-                message: 'No puedes eliminar al usuario principal de la tienda.',
+                message: 'No podés eliminar al usuario principal de la tienda.',
             });
             return;
         }
@@ -107,7 +108,7 @@ const Users = () => {
                 isOpen: true,
                 status: 'error',
                 title: 'Acción no permitida',
-                message: 'No puedes cambiar tu propio rol.',
+                message: 'No podés cambiar tu propio rol.',
             });
             return;
         }
@@ -117,7 +118,7 @@ const Users = () => {
                 isOpen: true,
                 status: 'error',
                 title: 'Acción no permitida',
-                message: 'No puedes quitarle el rol admin al usuario principal de la tienda.',
+                message: 'No podés quitarle el rol admin al usuario principal de la tienda.',
             });
             return;
         }
@@ -201,7 +202,7 @@ const Users = () => {
         <div className="admin-users-page">
             <div className="admin-page-header">
                 <h1 className="admin-page-title">Usuarios</h1>
-                <p className="admin-page-subtitle">Administra los usuarios del sistema.</p>
+                <p className="admin-page-subtitle">Administrá los usuarios del sistema.</p>
             </div>
 
             <div className="admin-card users-toolbar">
@@ -286,7 +287,7 @@ const Users = () => {
                                         const roleButtonTitle = user.is_owner
                                             ? 'El usuario principal no puede perder el rol admin'
                                             : isSelf
-                                                ? 'No puedes cambiar tu rol'
+                                                ? 'No podés cambiar tu rol'
                                                 : user.role !== 'admin' && !canPromote
                                                     ? 'El usuario debe confirmar su email antes de ser admin'
                                                     : `Cambiar a ${user.role === 'admin' ? 'usuario' : 'admin'}`;
@@ -334,9 +335,9 @@ const Users = () => {
                                                             className="admin-action-btn delete"
                                                             title={
                                                                 isSelf
-                                                                    ? 'No puedes eliminarte'
+                                                                    ? 'No podés eliminarte'
                                                                     : user.is_owner
-                                                                        ? 'No puedes eliminar al usuario principal'
+                                                                        ? 'No podés eliminar al usuario principal'
                                                                         : 'Eliminar usuario'
                                                             }
                                                             disabled={isSelf || user.is_owner}

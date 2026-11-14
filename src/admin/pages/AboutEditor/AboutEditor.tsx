@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Save } from 'lucide-react';
 import { Button, TextField } from '@mui/material';
-import { useAdminStore } from '../../store/adminStore';
+import { useAdminStore, type AboutInfo } from '../../store/adminStore';
 import { buildCloudinaryUrl } from '../../../utils/cloudinary';
 import { deleteSiteContent, getSiteContent, saveSiteContent } from '../../../services/siteContentService';
 import HeroImageEditor from './HeroImageEditor';
@@ -36,7 +36,7 @@ const AboutEditor = () => {
     useEffect(() => {
         const loadAboutInfo = async () => {
             try {
-                const info = await getSiteContent<any>('about');
+                const info = await getSiteContent<AboutInfo>('about');
 
                 if (info) {
                     setTitle(info.title ?? '');

@@ -22,6 +22,7 @@
     "@emotion/styled": "^11.14.1",
     "@mui/material": "^7.3.9",
     "@supabase/supabase-js": "^2.99.1",
+    "colorthief": "^3.5.0",
     "framer-motion": "^12.36.0",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",

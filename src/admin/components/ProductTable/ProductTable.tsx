@@ -7,8 +7,10 @@ import ConfirmationModal from '../../../components/common/Modal/ConfirmationModa
 import { deleteProduct as deleteProductApi } from '../../../services/productService';
 import { getAuthToken } from '../../../utils/auth';
 import { usePagination } from '../../../hooks/usePagination';
+import { ADMIN_PAGE_SIZE } from '../../../utils/serverPagination';
 import './ProductTable.css';
 import { buildCloudinaryUrl } from '../../../utils/cloudinary';
+import { formatPriceInt } from '../../../utils/formatters';
 
 // Miniatura de listado: la imagen original pesa mucho más de lo que se ve.
 const THUMB = { width: 240, crop: 'limit' } as const;
@@ -66,7 +68,7 @@ const ProductTable = ({ onEdit, searchTerm, filterCategory = '', filterStatus = 
     }
 
     const { currentPage, setCurrentPage, totalPages, paginated: paginatedProducts } = usePagination(filteredProducts, {
-        itemsPerPage: 5,
+        itemsPerPage: ADMIN_PAGE_SIZE,
         resetDeps: [searchTerm, filterCategory, filterStatus, filterStock],
     });
 
@@ -109,7 +111,7 @@ const ProductTable = ({ onEdit, searchTerm, filterCategory = '', filterStatus = 
                             <div className="product-card-bottom">
                                 <div className="product-card-field">
                                     <span className="field-label">Precio</span>
-                                    <span className="field-value">${product.price}</span>
+                                    <span className="field-value">{formatPriceInt(product.price)}</span>
                                 </div>
                                 <div className="product-card-field">
                                     <span className="field-label">Stock</span>
@@ -163,7 +165,7 @@ const ProductTable = ({ onEdit, searchTerm, filterCategory = '', filterStatus = 
                                     )}
                                 </td>
                                 <td className="font-medium">{product.name}</td>
-                                <td>${product.price}</td>
+                                <td>{formatPriceInt(product.price)}</td>
                                 <td>
                                     <StockBadge stock={product.stock} />
                                 </td>

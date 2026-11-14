@@ -45,6 +45,7 @@ const Privacy = lazy(() => import('../users/pages/legal/Privacy'));
 const Returns = lazy(() => import('../users/pages/legal/Returns'));
 const EmailConfirmation = lazy(() => import('../users/pages/auth/EmailConfirmation'));
 const ResetPassword = lazy(() => import('../users/pages/auth/ResetPassword'));
+const NotFound = lazy(() => import('../users/pages/notFound/NotFound'));
 
 // El panel admin usa MUI en casi todas sus pantallas, así que su theme se monta
 // una sola vez acá, en la ruta. Al ser lazy, MUI no entra en el bundle crítico
@@ -111,6 +112,7 @@ const AppRouter = () => {
               <Route path="arrepentimientos/mail" element={<AdminWithdrawalFollowUp />} />
               <Route path="terminos" element={<AdminTerms />} />
               <Route path="privacidad" element={<AdminPrivacy />} />
+              <Route path="*" element={<Navigate to="/admin" replace />} />
             </Route>
           </Route>
 
@@ -121,6 +123,8 @@ const AppRouter = () => {
             <Route path="/terminos" element={<InitialRouteReady><Terms /></InitialRouteReady>} />
             <Route path="/privacidad" element={<InitialRouteReady><Privacy /></InitialRouteReady>} />
             <Route path="/cambios-y-devoluciones" element={<InitialRouteReady><Returns /></InitialRouteReady>} />
+            {/* Sin esta ruta, una URL inexistente no completaba la tarea 'route' y el splash inicial quedaba colgado. */}
+            <Route path="*" element={<InitialRouteReady><NotFound /></InitialRouteReady>} />
           </Route>
 
           {/* Public Routes — redirige a /admin si la sesión es de admin */}

@@ -1,0 +1,172 @@
+/* Splash de marca: paleta del logo (blanco y negro), independiente del tema del sitio
+   porque se ve antes de que el contenido publicado termine de cargar. */
+.brand-splash {
+  --splash-bg: #08090a;
+  --splash-bg-glow: #1d1e20;
+  --splash-accent: #ffffff;
+  --splash-ink: #ffffff;
+
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.brand-splash--leaving {
+  pointer-events: none;
+}
+
+.brand-splash__background {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, var(--splash-bg-glow) 0%, var(--splash-bg) 62%);
+}
+
+.brand-splash__scene {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  perspective: 900px;
+  perspective-origin: var(--splash-origin-x, 50%) var(--splash-origin-y, 50%);
+}
+
+.brand-splash__stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1.1rem;
+  transform-style: preserve-3d;
+  animation: brand-splash-sway 7s ease-in-out infinite alternate;
+}
+
+.brand-splash__word {
+  display: inline-block;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.4rem, 11vw, 5.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--splash-ink);
+  white-space: nowrap;
+  transform-style: preserve-3d;
+  text-shadow: 0 0 28px color-mix(in srgb, var(--splash-accent) 35%, transparent);
+}
+
+.brand-splash__letter {
+  display: inline-block;
+  animation:
+    brand-splash-letter-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    brand-splash-letter-float 3.2s ease-in-out infinite;
+  animation-delay:
+    calc(0.2s + var(--i) * 0.16s),
+    calc(1.3s + var(--i) * 0.22s);
+}
+
+.brand-splash__letter:first-child {
+  color: var(--splash-accent);
+}
+
+/* Quietas y planas para poder medir la palabra antes del vuelo. */
+.brand-splash--leaving .brand-splash__letter {
+  animation: none;
+}
+
+.brand-splash--leaving .brand-splash__word {
+  text-shadow: none;
+}
+
+.brand-splash__ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(34rem, 92vw);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--splash-accent) 55%, transparent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.brand-splash__ring--outer {
+  animation: brand-splash-ring-a 14s linear infinite;
+}
+
+.brand-splash__ring--middle {
+  width: min(27rem, 74vw);
+  border-color: color-mix(in srgb, var(--splash-accent) 38%, transparent);
+  animation: brand-splash-ring-b 10s linear infinite;
+}
+
+.brand-splash__ring--inner {
+  width: min(20rem, 56vw);
+  border-color: color-mix(in srgb, var(--splash-accent) 26%, transparent);
+  animation: brand-splash-ring-c 18s linear infinite;
+}
+
+.brand-splash__line {
+  width: min(9rem, 40vw);
+  height: 1px;
+  background: var(--splash-accent);
+  transform-origin: left center;
+  animation: brand-splash-line 2.2s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* El logo real queda oculto (ocupando su lugar) hasta que la palabra aterriza sobre él. */
+html[data-splash] {
+  overflow: hidden;
+}
+
+html[data-splash] [data-brand-anchor] {
+  visibility: hidden;
+}
+
+@keyframes brand-splash-letter-in {
+  0% {
+    opacity: 0;
+    transform: translateZ(-700px) rotateX(-85deg) rotateY(65deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateZ(36px) rotateX(9deg) rotateY(-7deg);
+  }
+  82% {
+    transform: translateZ(-10px) rotateX(-3deg) rotateY(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes brand-splash-letter-float {
+  0%, 100% { transform: translateZ(0); }
+  50% { transform: translateZ(50px); }
+}
+
+@keyframes brand-splash-sway {
+  from { transform: rotateX(8deg) rotateY(-14deg); }
+  to { transform: rotateX(-8deg) rotateY(14deg); }
+}
+
+@keyframes brand-splash-ring-a {
+  from { transform: rotateX(72deg) rotateZ(0deg); }
+  to { transform: rotateX(72deg) rotateZ(360deg); }
+}
+
+@keyframes brand-splash-ring-b {
+  from { transform: rotateY(24deg) rotateX(72deg) rotateZ(360deg); }
+  to { transform: rotateY(24deg) rotateX(72deg) rotateZ(0deg); }
+}
+
+@keyframes brand-splash-ring-c {
+  from { transform: rotateY(-30deg) rotateX(64deg) rotateZ(0deg); }
+  to { transform: rotateY(-30deg) rotateX(64deg) rotateZ(360deg); }
+}
+
+@keyframes brand-splash-line {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

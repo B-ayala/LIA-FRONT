@@ -18,6 +18,11 @@ import { COLOR_MAP, parseColorOption } from '../../../utils/constants';
 import { calculateDiscountPercentage, getProductPricing } from '../../../utils/pricing';
 import { fetchCategoriesTree, createCategory, deleteCategory, type Category } from '../../../services/productService';
 import { getNormalizedVariantOptions, getProductStockFromVariants, isSizeVariant, normalizeVariantOption, sanitizeProductVariants, createDefaultVariantDrafts, isPermanentVariant, withPermanentVariantDrafts } from '../../../utils/productVariants';
+import { getColorOptions, remapUrl } from '../../../utils/imagesByColor';
+import { pruneVariantMaps } from './variantMapsPrune';
+import { useRememberedImageUrls } from './useRememberedImageUrls';
+import ColorImageAssignment from '../ColorImageAssignment/ColorImageAssignment';
+import { useColorRemovalConfirm } from '../ColorImageAssignment/useColorRemovalConfirm';
 import { Folder, FolderOpen, Dot, Plus, X, Images, CircleHelp } from 'lucide-react';
 import { useVariantsTutorial } from '../VariantsTutorial/useVariantsTutorial';
 import VariantsTutorialModal from '../VariantsTutorial/VariantsTutorialModal';
@@ -85,6 +90,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
     const [condition, setCondition] = useState<'new' | 'used'>('new');
     const [status, setStatus] = useState<'active' | 'inactive'>('active');
     const [images, setImages] = useState<string[]>([]);
+    const rememberedUrls = useRememberedImageUrls();
     const [pickerOpen, setPickerOpen] = useState(false);
     const [hoverImageEnabled, setHoverImageEnabled] = useState(true);
     const [cardOptions, setCardOptions] = useState<ProductCardOptionsValue>(null);
@@ -103,7 +109,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
     const [returnPolicy, setReturnPolicy] = useState('');
 
     // Variantes
-    const [variants, setVariants] = useState<{ name: string; optionsText: string; stockByOption?: Record<string, number>; colorsByOption?: Record<string, string[]> }[]>([]);
+    const [variants, setVariants] = useState<{ name: string; optionsText: string; stockByOption?: Record<string, number>; colorsByOption?: Record<string, string[]>; imagesByOption?: Record<string, string[]> }[]>([]);
     const [sizeGuide, setSizeGuide] = useState<SizeGuide>(() => defaultGuideForType('indumentaria', []));
     const sizeCatalog = useSizeCatalog(isOpen);
     const sizeGuideContent = useSizeGuideContent(isOpen);
@@ -303,11 +309,11 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                 setTransferPrice(formSource.transferPrice?.toString() || '');
                 setCondition(formSource.condition || 'new');
                 setStatus(formSource.status || 'active');
-                setImages(
-                    formSource.images && formSource.images.length > 0
-                        ? [...formSource.images]
-                        : formSource.imageUrl ? [formSource.imageUrl] : []
-                );
+                const hydratedImages = formSource.images && formSource.images.length > 0
+                    ? [...formSource.images]
+                    : formSource.imageUrl ? [formSource.imageUrl] : [];
+                setImages(hydratedImages);
+                rememberedUrls.reset();
                 setOriginalPrice(formSource.originalPrice?.toString() || '');
                 setDiscount(formSource.discount?.toString() || '');
                 setDiscountTouched(false);
@@ -326,9 +332,11 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                         ? Object.fromEntries(Object.keys(v.stockByOption).map(k => [k, 0]))
                         : v.stockByOption,
                     colorsByOption: v.colorsByOption,
+                    imagesByOption: v.imagesByOption,
                 }));
+                const savedColorOptions = getColorOptions(formSource.variants);
                 // Color y Talle son permanentes: se muestran siempre; vacías = no se usan (se descartan al guardar).
-                setVariants(withPermanentVariantDrafts(savedVariants));
+                setVariants(withPermanentVariantDrafts(pruneVariantMaps(savedVariants, savedColorOptions, hydratedImages)));
                 // Una guía guardada se abre tal cual (sin precargar filas encima); sin guía, arranca con la estructura.
                 setSizeGuide(formSource.sizeGuide
                     ? {
@@ -365,6 +373,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
         setCondition('new');
         setStatus('active');
         setImages([]);
+        rememberedUrls.reset();
         setOriginalPrice('');
         setDiscount('');
         setDiscountTouched(false);
@@ -393,9 +402,11 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                 options: variant.optionsText.split(','),
                 stockByOption: variant.stockByOption,
                 colorsByOption: variant.colorsByOption,
+                imagesByOption: variant.imagesByOption,
             }))
         ) ?? [];
-        const sizeStock = getProductStockFromVariants(builtVariants);
+        const variantsWithPrunedMaps = pruneVariantMaps(builtVariants, getColorOptions(builtVariants), validImages);
+        const sizeStock = getProductStockFromVariants(variantsWithPrunedMaps);
         // Sin talles con stock: al EDITAR no se manda `stock` (mandar 0 borraba el stock real);
         // al CREAR se manda explícito lo que indica el formulario.
         const stock = sizeStock ?? (product ? undefined : 0);
@@ -417,7 +428,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
             freeShipping,
             hoverImageEnabled,
             cardOptions,
-            variants: builtVariants,
+            variants: variantsWithPrunedMaps,
             specifications: specifications.map(spec => ({ label: toTitleCase(spec.label.trim()), value: toSentenceCase(spec.value.trim()) })),
             features: toSentenceCase(featuresText).split('\n').map(f => f.trim()).filter(Boolean),
             faqs: faqs.map(faq => ({ question: toSentenceCase(faq.question.trim()), answer: toSentenceCase(faq.answer.trim()) })),
@@ -473,16 +484,30 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
     };
 
     const addImage = () => setImages(prev => [...prev, '']);
-    const removeImage = (i: number) => setImages(prev => prev.filter((_, j) => j !== i));
+    const removeImage = (i: number) => {
+        rememberedUrls.reset();
+        setImages(prev => prev.filter((_, j) => j !== i));
+    };
     const updateImage = (i: number, value: string) => {
+        // Reemplazar una foto conserva sus colores; no se poda por tecla (eso se hace al guardar).
+        // Si el campo se vació y se pega otra URL, la foto de origen es la última no vacía de la fila.
+        const previous = images[i];
+        const origin = previous?.trim() ? previous : rememberedUrls.recall(i);
+        if (previous) rememberedUrls.remember(i, previous);
         setImages(prev => {
             const updated = [...prev];
             updated[i] = value;
             return updated;
         });
+        if (origin !== undefined) setVariants(prev => prev.map(variant => (
+            variant.imagesByOption
+                ? { ...variant, imagesByOption: remapUrl(variant.imagesByOption, origin, value) }
+                : variant
+        )));
     };
     const moveImageUp = (i: number) => {
         if (i === 0) return;
+        rememberedUrls.reset();
         setImages(prev => {
             const updated = [...prev];
             [updated[i - 1], updated[i]] = [updated[i], updated[i - 1]];
@@ -490,6 +515,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
         });
     };
     const moveImageDown = (i: number) => {
+        rememberedUrls.reset();
         setImages(prev => {
             if (i === prev.length - 1) return prev;
             const updated = [...prev];
@@ -607,7 +633,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
             return next;
         });
     };
-    const updateVariant = (i: number, field: 'name' | 'optionsText', value: string) => {
+    const applyVariantUpdate = (i: number, field: 'name' | 'optionsText', value: string) => {
         setVariants(prev => prev.map((variant, index) => {
             if (index !== i) return variant;
 
@@ -623,6 +649,8 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
             };
         }));
     };
+
+    const { guardedUpdate: updateVariant, dialogProps: colorRemovalDialog } = useColorRemovalConfirm(variants, applyVariantUpdate);
 
     const updateVariantColorsByOption = (variantIndex: number, talleOption: string, selectedColors: string[]) => {
         setVariants(prev => prev.map((variant, idx) => {
@@ -1261,6 +1289,15 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                                             </>
                                                         );
                                                     })()}
+                                                    <ColorImageAssignment
+                                                        images={images}
+                                                        colorOptions={selectedColors}
+                                                        value={v.imagesByOption}
+                                                        onChange={(next) => setVariants(prev => prev.map((variant, idx) => (
+                                                            idx === i ? { ...variant, imagesByOption: next } : variant
+                                                        )))}
+                                                        enabled={isOpen && activeTab === 'Variantes'}
+                                                    />
                                                 </div>
                                             ) : (
                                                 <div className="form-group">
@@ -2073,6 +2110,8 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
             </div>
 
         </Modal>
+
+        <ConfirmationModal {...colorRemovalDialog} />
 
         <ConfirmationModal
             isOpen={deleteCatConfirm !== null}

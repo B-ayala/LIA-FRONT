@@ -267,6 +267,7 @@
 }
 
 .cart-drawer__qty-btn {
+  position: relative;
   background: none;
   border: 1px solid #ddd;
   border-radius: 50%;
@@ -281,6 +282,13 @@
   color: var(--text-dark);
   transition: background 0.2s, border-color 0.2s;
   padding: 0;
+}
+
+/* El círculo se ve de 24px, pero el área tocable llega a 40px. */
+.cart-drawer__qty-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 
 .cart-drawer__qty-btn:hover {

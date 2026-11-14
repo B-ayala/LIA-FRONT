@@ -7,10 +7,11 @@ interface SEOProps {
   path?: string;
   ogImage?: string;
   ogType?: string;
+  noIndex?: boolean;
 }
 
 const SITE_NAME = 'LIA by Damiana Bella';
-const BASE_URL = 'https://damiana-bella.vercel.app';
+const BASE_URL = 'https://liaa.com.ar';
 const DEFAULT_OG_IMAGE = `${BASE_URL}/og-image.jpg`;
 
 const SEO = ({
@@ -19,6 +20,7 @@ const SEO = ({
   path = '/',
   ogImage = DEFAULT_OG_IMAGE,
   ogType = 'website',
+  noIndex = false,
 }: SEOProps) => {
   const { shippingSummary } = useShippingInfo();
   const metaDescription = description
@@ -30,7 +32,7 @@ const SEO = ({
     <Helmet>
       <title>{fullTitle}</title>
       <meta name="description" content={metaDescription} />
-      <link rel="canonical" href={canonicalUrl} />
+      {noIndex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
 
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={metaDescription} />

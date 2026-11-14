@@ -118,7 +118,7 @@ const Products = () => {
             <div className="admin-page-header admin-flex-between">
                 <div>
                     <h1 className="admin-page-title">Productos</h1>
-                    <p className="admin-page-subtitle">Administra tu catálogo de productos.</p>
+                    <p className="admin-page-subtitle">Administrá tu catálogo de productos.</p>
                 </div>
                 <div className="products-header-actions">
                     <button className="admin-btn-secondary admin-flex-center gap-2" onClick={() => navigate('/admin/sales')}>

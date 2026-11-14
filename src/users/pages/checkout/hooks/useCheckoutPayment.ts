@@ -21,6 +21,7 @@ import { saveMpPendingPurchase, type LastOrder } from '../mpPendingPurchase';
 import { closePendingWindow, navigatePendingWindow, openPendingWindow } from '../whatsAppWindow';
 import { useIdempotencyKey, useWatchdog } from './useCheckoutSafeguards';
 import { usePageRestore } from './usePageRestore';
+import { getImageForUnits } from '../../../../utils/colorSelection';
 
 interface CheckoutPaymentInput {
   items: CheckoutItem[];
@@ -68,7 +69,8 @@ const buildLastOrder = (items: CheckoutItem[], totals: CheckoutTotals, isDirect:
   items: items.map((item) => ({
     productId: String(item.product.id),
     productName: item.product.name,
-    productImage: item.product.image,
+    // Solo para la pantalla de resultado; el payload al backend (buildOrderItemsPayload) no cambia.
+    productImage: getImageForUnits(item.product, item.unitVariants) || item.product.image,
     quantity: item.quantity,
     totalPrice: item.totalPrice,
   })),

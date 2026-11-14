@@ -12,6 +12,7 @@ import { InitialLoadProvider, useInitialLoad } from './components/common/Initial
 import { AUTH_LOGOUT_EVENT } from './utils/apiFetch';
 import { useTabAwayMarketing } from './hooks/useTabAwayMarketing';
 import { useCartTabSync } from './hooks/useCartTabSync';
+import { useCartAccountSync } from './hooks/useCartAccountSync';
 
 const AppContent = () => {
   const location = useLocation();
@@ -27,6 +28,7 @@ const AppContent = () => {
 
   useTabAwayMarketing(!isAdmin && !isAuthRoute);
   useCartTabSync();
+  useCartAccountSync();
 
   useEffect(() => {
     // La sesión vive solo en memoria: se recupera en segundo plano con la cookie

@@ -45,6 +45,8 @@
   font-size: 0.95rem;
   line-height: 1.6;
   color: #cccccc;
+  /* La descripción la carga el admin en varios párrafos: sin esto los saltos se pierden. */
+  white-space: pre-line;
 }
 
 .footer-title {

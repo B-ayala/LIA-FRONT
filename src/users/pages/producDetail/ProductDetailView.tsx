@@ -1,6 +1,5 @@
-import { buildCloudinaryUrl } from '../../../utils/cloudinary';
 import { useState, lazy, Suspense } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { Product } from '../../../types/product';
 import SEO from '../../../components/common/SEO/SEO';
 import PurchaseVariantModal from '../../components/PurchaseVariantModal/PurchaseVariantModal';
@@ -10,7 +9,7 @@ import { INVALID_PRODUCT_PRICE_MESSAGE } from '../../../services/orderService';
 import { useCartStore } from '../../../store/cartStore';
 import type { UnitVariants } from '../../../store/cartStore';
 import { useBodyScrollLock } from '../../../hooks/useBodyScrollLock';
-import { useInitialLoadTask } from '../../../components/common/InitialLoad/InitialLoadProvider';
+import { dropColorUnavailableForSize, getColorVariantName, resolveInitialColor } from '../../../utils/colorSelection';
 import {
   areUnitVariantSelectionsValid,
   getAvailableQuantityForSelection,
@@ -22,6 +21,9 @@ import {
   getSelectionStockLimit,
 } from '../../../utils/productVariants';
 import { useShippingInfo } from '../../../hooks/useShippingInfo';
+import ProductGallery from './ProductGallery';
+import { useProductGallery } from './useProductGallery';
+import { getZoomUrl } from './galleryImage';
 import './ProductDetail.css';
 
 // Lazy: ProductDetail es eager (entrada SEO directa por link compartido) y este
@@ -39,10 +41,15 @@ interface ProductDetailViewProps {
 const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps) => {
   const navigate = useNavigate();
   const { shippingSummary } = useShippingInfo();
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [searchParams] = useSearchParams();
   const [requestedQuantity, setQuantity] = useState(1);
   const [selectedVariants, setSelectedVariants] = useState<{ [key: string]: string }>(
-    () => sanitizeSelectedVariants(product, {}),
+    () => {
+      // ?color= llega desde el filtro del catálogo; si no existe en el producto se ignora.
+      const initialColor = resolveInitialColor(product.variants, searchParams);
+      const colorName = getColorVariantName(product.variants);
+      return sanitizeSelectedVariants(product, initialColor && colorName ? { [colorName]: initialColor } : {});
+    },
   );
   const [activeTab, setActiveTab] = useState<'description' | 'specs' | 'faq'>('description');
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
@@ -52,37 +59,23 @@ const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps)
   const [missingVariants, setMissingVariants] = useState<string[]>([]);
   const [isShaking, setIsShaking] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
-  // `src` de la imagen principal que terminó de cargar (o falló): la "main image"
-  // está lista si no hay imagen o si la que se está mostrando ya cargó.
-  const [loadedImageSrc, setLoadedImageSrc] = useState('');
   const cartItems = useCartStore((s) => s.items);
   const addItem = useCartStore((s) => s.addItem);
   const setItem = useCartStore((s) => s.setItem);
 
   useBodyScrollLock(isImageModalOpen);
 
-  const images = product.images || (product.image ? [product.image] : []);
-  const currentImage = images[currentImageIndex] || '';
-  const mainImageSrc = (width: number) => buildCloudinaryUrl(currentImage, { width, crop: 'limit' });
-  const isMainImageReady = currentImage === '' || loadedImageSrc === currentImage;
-
-  // Id propio (distinto de 'route', que cierra el padre al llegar el producto): si
-  // compartieran id, el padre cerraría la tarea antes de que cargue la imagen.
-  useInitialLoadTask('route-image', !!currentImage && !isMainImageReady);
+  const colorVariantName = getColorVariantName(product.variants);
+  const { images, currentIndex, setIndex, goPrevious, goNext, preloadColor } = useProductGallery(
+    product,
+    colorVariantName ? selectedVariants[colorVariantName] : undefined,
+  );
 
   const pricing = getProductPricing(product);
   const discountedPrice = pricing.finalPrice;
   const hasValidPrice = Number.isFinite(discountedPrice) && discountedPrice > 0;
   const priceWithoutTax = getPriceWithoutTax(discountedPrice);
   const transferPrice = product.transferPrice && product.transferPrice > 0 ? product.transferPrice : undefined;
-
-  const handlePreviousImage = () => {
-    setCurrentImageIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1));
-  };
-
-  const handleNextImage = () => {
-    setCurrentImageIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1));
-  };
 
   const stock = product.stock ?? 0;
   // En la vista previa el carrito real del admin no debe condicionar lo que se muestra.
@@ -114,7 +107,11 @@ const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps)
       return;
     }
 
-    setSelectedVariants((prev) => sanitizeSelectedVariants(product, { ...prev, [variantName]: option }));
+    // Un talle que no habilita el color elegido lo deselecciona: la galería no queda en un color no comprable.
+    setSelectedVariants((prev) => dropColorUnavailableForSize(
+      product.variants,
+      sanitizeSelectedVariants(product, { ...prev, [variantName]: option }),
+    ));
   };
 
   const hasVariants = (product.variants?.length ?? 0) > 0;
@@ -235,67 +232,20 @@ const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps)
       <div className="product-detail__container">
         {/* Layout principal */}
         <div className="product-detail__main">
-          {/* Columna izquierda - Carrusel */}
-          <div className="product-detail__gallery">
-            <div className="gallery__main">
-              {images.length > 1 && (
-                <button className="gallery__arrow gallery__arrow--left" onClick={handlePreviousImage}>
-                  ‹
-                </button>
-              )}
-              <img
-                src={mainImageSrc(800)}
-                srcSet={[600, 800, 1200].map((w) => `${mainImageSrc(w)} ${w}w`).join(', ')}
-                sizes="(min-width: 1024px) 600px, 100vw"
-                alt={product.name}
-                className="gallery__image"
-                onClick={() => setIsImageModalOpen(true)}
-                onLoad={() => setLoadedImageSrc(currentImage)}
-                onError={() => setLoadedImageSrc(currentImage)}
-                width={600}
-                height={800}
-              />
-              {images.length > 1 && (
-                <button className="gallery__arrow gallery__arrow--right" onClick={handleNextImage}>
-                  ›
-                </button>
-              )}
-              
-              {pricing.hasPromotion && pricing.discountPercentage && (
-                <div className="gallery__discount-badge">
-                  -{pricing.discountPercentage}%
-                </div>
-              )}
-            </div>
-
-            {/* Thumbnails */}
-            <div className="gallery__thumbnails">
-              {images.map((img, index) => (
-                <img
-                  key={index}
-                  src={buildCloudinaryUrl(img, { width: 160, crop: 'limit' })}
-                  alt={`${product.name} ${index + 1}`}
-                  className={`thumbnail ${index === currentImageIndex ? 'thumbnail--active' : ''}`}
-                  onClick={() => setCurrentImageIndex(index)}
-                  width={80}
-                  height={107}
-                  loading="lazy"
-                  decoding="async"
-                />
-              ))}
-            </div>
-
-            {/* Indicadores de posición */}
-            <div className="gallery__indicators">
-              {images.map((_, index) => (
-                <span
-                  key={index}
-                  className={`indicator ${index === currentImageIndex ? 'indicator--active' : ''}`}
-                  onClick={() => setCurrentImageIndex(index)}
-                />
-              ))}
-            </div>
-          </div>
+          <ProductGallery
+            productName={product.name}
+            images={images}
+            currentIndex={currentIndex}
+            onSelect={setIndex}
+            onPrevious={goPrevious}
+            onNext={goNext}
+            onZoom={() => setIsImageModalOpen(true)}
+            badge={
+              pricing.hasPromotion && pricing.discountPercentage ? (
+                <div className="gallery__discount-badge">-{pricing.discountPercentage}%</div>
+              ) : null
+            }
+          />
 
           {/* Columna derecha - Información */}
           <div className="product-detail__info">
@@ -396,6 +346,10 @@ const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps)
                                     if (!isColorUnavailableForTalle) handleVariantChange(variant.name, option);
                                   }}
                                   disabled={isColorUnavailableForTalle}
+                                  onMouseEnter={() => preloadColor(option)}
+                                  onFocus={() => preloadColor(option)}
+                                  aria-label={colorName}
+                                  aria-pressed={selectedVariants[variant.name] === option}
                                 />
                                 {isColorUnavailableForTalle && (
                                   <span className="variant__option-strike" aria-hidden="true" />
@@ -505,7 +459,7 @@ const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps)
                 <span className="item__icon">🔒</span>
                 <div className="item__content">
                   <strong>Compra Protegida</strong>
-                  <p>Recibe el producto que esperabas o te devolvemos tu dinero</p>
+                  <p>Recibí el producto que esperabas o te devolvemos tu dinero</p>
                 </div>
               </div>
 
@@ -619,7 +573,7 @@ const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps)
             <button className="image-modal__close" onClick={() => setIsImageModalOpen(false)}>
               ✕
             </button>
-            <img src={mainImageSrc(1600)} alt={product.name} />
+            <img src={getZoomUrl(images[currentIndex] ?? '')} alt={product.name} />
           </div>
         </div>
       )}
