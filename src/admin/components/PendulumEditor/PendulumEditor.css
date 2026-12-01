@@ -20,6 +20,11 @@
   font-weight: 600;
 }
 
+/* Mismo ámbar que los avisos de contraste del color del menú (NavbarColor.css). */
+.pe-hint--warning {
+  color: #b45309;
+}
+
 @media (min-width: 1024px) {
   .be-body.pe-body {
     grid-template-columns: minmax(0, 1fr) 360px;

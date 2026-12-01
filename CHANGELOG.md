@@ -9,6 +9,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 - Slide "péndulo" en el carrusel del home: ficha 3D con el logo (Three.js) que se balancea y revela preguntas a la izquierda y respuestas a la derecha; se puede arrastrar y soltar con mouse, touch o flechas del teclado. Quieto con "reducir movimiento" o sin WebGL. Requiere el script SQL `2026-12-01_add_carousel_pendulum_slides.sql`.
 - Panel → Carrusel: "Crear slide péndulo" con editor y vista previa en vivo (pares de pregunta/respuesta, logo, colores, tipografía, duración del balanceo, ángulo y amortiguación).
 - Dependencia `three` (chunk aparte, solo se descarga si hay un slide péndulo activo).
+- Slide péndulo: "Tiempo en pantalla" configurable por slide (5–120 s, solo afecta a ese slide); avisa si no alcanza para mostrar todos los pares.
 - Carrito compartido entre dispositivos para quien inició sesión (`useCartAccountSync`, `cartService`): se lee de la cuenta al entrar y al volver a la pestaña, y se guarda en cada cambio. Requiere el backend con `/api/cart`.
 - Splash de marca en la primera entrada de cada sesión (`BrandSplash`): "LIA" con animación 3D que vuela hasta el logo del navbar. En recargas y con "reducir movimiento" sigue la pantalla de carga anterior.
 - `public/og-image.jpg` (1200×630, logo LIA): las vistas previas en WhatsApp y redes ya muestran imagen; `og:image:width/height/alt` en `index.html`.
@@ -17,6 +18,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 - Página "No encontramos esta página" para URLs inexistentes (con `noindex` y accesos a Inicio y Productos). En el panel, una subruta inexistente vuelve a `/admin`.
 
 ### Changed
+- Slide péndulo: la ficha siempre llega a destapar entera la pregunta y la respuesta (antes, con la amortiguación, muchos balanceos quedaban cortos y el texto no se leía completo).
 - Al cerrar sesión, el carrito de la cuenta se quita del navegador (queda guardado en la cuenta y vuelve al iniciar sesión). El carrito de quien nunca inició sesión no cambia.
 - Splash de marca con los colores del logo (blanco sobre negro).
 - Cards del catálogo: la foto y "Leer más" son enlaces reales (`<a href>`): admiten clic medio / Ctrl+clic y los rastrean los buscadores. En touch, tocar la foto sigue alternando a la segunda foto; si la card tiene una sola foto, abre el detalle.

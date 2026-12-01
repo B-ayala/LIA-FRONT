@@ -465,8 +465,11 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
   giro del brazo escritos directo en el DOM por frame) y la escena Three.js (`pendulumScene.ts`,
   chunk `three` cargado por import dinámico solo si hay un péndulo). Se pausa fuera de pantalla,
   con la pestaña oculta o si el slide no está activo, libera el contexto WebGL al desmontar, y
-  sin WebGL o con "reducir movimiento" muestra la versión quieta. El carrusel deja el péndulo en
-  pantalla lo que tardan todos sus pares (`pendulumSlideDurationMs`). La miniatura del listado
+  sin WebGL o con "reducir movimiento" muestra la versión quieta. La amplitud nunca queda corta: el
+  motor mide el texto en pantalla (`computeRevealAngle`) y la física empuja la ficha en cada pasada
+  para que cada extremo destape entera la pregunta o la respuesta (tope 70°). El tiempo en pantalla
+  es propio de cada péndulo (`slideSeconds`, 5–120 s; los guardados antes toman el automático de
+  `secondsToShowAllPairs`); el resto del carrusel sigue con el intervalo general. La miniatura del listado
   admin usa `mode="static"` (sin WebGL). Flujo en `docs/flows/flow-slide-pendulo.md`.
 - **Color del menú por slide**: el navbar es transparente sobre el carrusel en el Home y su color
   de texto sale del slide visible. `Carousel` publica `navbarColor` del slide actual en

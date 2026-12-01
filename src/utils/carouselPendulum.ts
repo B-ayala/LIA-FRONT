@@ -30,6 +30,9 @@ export interface PendulumDesign {
   maxAngle: number;
   // Cuánto frena el aire: 0 = no frena nunca, 1 = se apaga en pocas idas y vueltas.
   damping: number;
+  // Segundos que el carrusel se queda en este slide antes de pasar al siguiente.
+  // Es propio de cada péndulo: el resto de los slides sigue con el tiempo general.
+  slideSeconds: number;
 }
 
 export const PENDULUM_LIMITS = {
@@ -42,6 +45,8 @@ export const PENDULUM_LIMITS = {
   maxAngle: 45,
   minDamping: 0,
   maxDamping: 1,
+  minSlideSeconds: 5,
+  maxSlideSeconds: 120,
 } as const;
 
 export const PENDULUM_DEFAULTS: Omit<PendulumDesign, 'pairs'> = {
@@ -56,6 +61,7 @@ export const PENDULUM_DEFAULTS: Omit<PendulumDesign, 'pairs'> = {
   periodSeconds: 3,
   maxAngle: 35,
   damping: 0.2,
+  slideSeconds: 20,
 };
 
 const STARTER_PAIRS: readonly PendulumPair[] = [
@@ -85,6 +91,8 @@ export function parsePendulumDesign(raw: unknown): PendulumDesign | null {
   if (pairs.length < PENDULUM_LIMITS.minPairs) return null;
 
   const d = PENDULUM_DEFAULTS;
+  const L = PENDULUM_LIMITS;
+  const periodSeconds = clampNumber(raw.periodSeconds, L.minPeriod, L.maxPeriod, d.periodSeconds);
   return {
     pairs,
     logoUrl: cleanImageUrl(raw.logoUrl) || null,
@@ -95,9 +103,12 @@ export function parsePendulumDesign(raw: unknown): PendulumDesign | null {
     answerColor: cleanColor(raw.answerColor, d.answerColor),
     tileColor: cleanColor(raw.tileColor, d.tileColor),
     cordColor: cleanColor(raw.cordColor, d.cordColor),
-    periodSeconds: clampNumber(raw.periodSeconds, PENDULUM_LIMITS.minPeriod, PENDULUM_LIMITS.maxPeriod, d.periodSeconds),
+    periodSeconds,
     maxAngle: clampNumber(raw.maxAngle, PENDULUM_LIMITS.minAngle, PENDULUM_LIMITS.maxAngle, d.maxAngle),
     damping: clampNumber(raw.damping, PENDULUM_LIMITS.minDamping, PENDULUM_LIMITS.maxDamping, d.damping),
+    // Los péndulos guardados antes de existir este campo conservan el tiempo
+    // automático de entonces (lo justo para recorrer todos los pares).
+    slideSeconds: clampNumber(raw.slideSeconds, L.minSlideSeconds, L.maxSlideSeconds, secondsToShowAllPairs(pairs.length, periodSeconds)),
   };
 }
 
@@ -123,10 +134,15 @@ export function pendulumImageUrls(design: PendulumDesign): string[] {
   return design.logoUrl ? [buildPendulumLogoUrl(design.logoUrl)] : [];
 }
 
-// Cada balanceo completo muestra un par: el slide se queda lo justo para
-// recorrerlos todos una vez, más un margen para leer el último.
-const LAST_PAIR_READING_MS = 1500;
+// Cada balanceo completo muestra un par: para verlos todos una vez hace falta
+// un balanceo por par, más un margen para leer el último.
+const LAST_PAIR_READING_SECONDS = 1.5;
+
+export function secondsToShowAllPairs(pairCount: number, periodSeconds: number): number {
+  const seconds = Math.ceil(pairCount * periodSeconds + LAST_PAIR_READING_SECONDS);
+  return Math.min(PENDULUM_LIMITS.maxSlideSeconds, Math.max(PENDULUM_LIMITS.minSlideSeconds, seconds));
+}
 
 export function pendulumSlideDurationMs(design: PendulumDesign): number {
-  return Math.round(design.pairs.length * design.periodSeconds * 1000 + LAST_PAIR_READING_MS);
+  return design.slideSeconds * 1000;
 }

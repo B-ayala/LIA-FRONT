@@ -30,6 +30,29 @@ export function applyPendulumFrame(dom: PendulumDom, layout: PendulumLayout, ang
   dom.arm.style.transform = `rotate(${-angle}rad)`;
 }
 
+// Aire entre el cordón y la letra más cercana cuando el texto ya se destapó.
+const REVEAL_MARGIN_PX = 16;
+
+const textRect = (root: HTMLElement, layer: 'question' | 'answer'): DOMRect | null =>
+  root.querySelector<HTMLElement>(`.pendulum-layer--${layer} .pendulum-text`)?.getBoundingClientRect() ?? null;
+
+// Ángulo mínimo para que, en cada extremo, el cordón quede entero al costado
+// del texto: a la derecha de toda la pregunta, o a la izquierda de toda la
+// respuesta. El cordón es una recta que sale del pivote, así que el punto más
+// exigente es el borde superior del texto (ahí la recta se apartó menos).
+export function computeRevealAngle(root: HTMLElement, layout: PendulumLayout): number {
+  const rootRect = root.getBoundingClientRect();
+  const question = textRect(root, 'question');
+  const answer = textRect(root, 'answer');
+  if (!question || !answer) return 0;
+
+  const angleToClear = (horizontalGap: number, top: number): number =>
+    top > 0 ? Math.atan(Math.max(0, horizontalGap + REVEAL_MARGIN_PX) / top) : 0;
+  const questionAngle = angleToClear(question.right - rootRect.left - layout.pivotX, question.top - rootRect.top);
+  const answerAngle = angleToClear(layout.pivotX - (answer.left - rootRect.left), answer.top - rootRect.top);
+  return Math.max(questionAngle, answerAngle);
+}
+
 export function applyPendulumLayout(root: HTMLElement, layout: PendulumLayout): void {
   root.style.setProperty('--pendulum-pivot-x', `${layout.pivotX}px`);
   root.style.setProperty('--pendulum-cord', `${layout.cordLength}px`);

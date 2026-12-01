@@ -11,7 +11,7 @@ import { DEFAULT_NAVBAR_STYLE } from '../../../services/siteContentService';
 import { isSafeImageUrl, type BannerDevice } from '../../../utils/carouselBanner';
 import { findPendulumProblem, type PendulumDesign } from '../../../utils/carouselPendulum';
 import { ToggleField } from '../BannerEditor/controls';
-import { MotionSection, PairsSection, TextStyleSection, TileSection, type PatchPendulum } from './PendulumPanels';
+import { MotionSection, PairsSection, ScreenTimeSection, TextStyleSection, TileSection, type PatchPendulum } from './PendulumPanels';
 import '../BannerEditor/BannerEditor.css';
 import './PendulumEditor.css';
 
@@ -158,6 +158,7 @@ const PendulumEditor = ({ device, initialDesign, initialNavbarColor, isNew, onSa
           <TileSection design={design} onPatch={patch} onPickLogo={() => setPickingLogo(true)} />
           <TextStyleSection design={design} onPatch={patch} />
           <MotionSection design={design} onPatch={patch} />
+          <ScreenTimeSection design={design} onPatch={patch} />
           <section className="be-panel__section be-panel__section--divided" aria-labelledby="pe-menu-title">
             <div className="be-panel__heading"><h3 id="pe-menu-title">Menú de la tienda</h3></div>
             <NavbarColorControl

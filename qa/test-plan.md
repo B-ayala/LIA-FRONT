@@ -2771,10 +2771,14 @@ ID: TC-PEND-21 — Caso: Safari iOS y Android Chrome. Tipo: cross-browser. Resul
 ID: TC-PEND-22 — Caso: salir del editor con cambios sin guardar (Volver, Escape o cerrar pestaña). Tipo: edge. Esperado: pide confirmación. Resultado: ok 2026-12-01 parcial (el aviso del navegador al cerrar/recargar apareció).
 ID: TC-PEND-23 — Caso: responsive con textos cortos y largos (120 caracteres) en 320×640, 375×740, 768×1024, 1024×768, 1440×900 y celular horizontal 740×360, animado y quieto. Tipo: edge. Esperado: el texto queda entre la ficha en reposo y los puntos del carrusel, nunca debajo del menú, sin scroll horizontal y con letra de al menos 12 px. Resultado: ok 2026-12-01 (24 combinaciones, emulado). Antes de corregir: a 1024×768 el texto largo quedaba tapado por la ficha, en horizontal se metía debajo del menú y en modo quieto bajaba a 6–8 px.
 ID: TC-PEND-24 — Caso: girar el celular con el slide en pantalla. Tipo: edge. Esperado: la ficha y el texto se reacomodan sin recargar. Resultado: no probado en dispositivo real.
+ID: TC-PEND-25 — Caso: en cada extremo del balanceo, la pregunta (derecha) y la respuesta (izquierda) quedan enteras a la vista. Tipo: happy. Esperado: el cordón pasa del todo al costado del texto en todos los extremos, aun con amortiguación 1 y ángulo 15°. Resultado: ok 2026-12-01 (375×740, 1024×768, 1440×900 y 740×360, texto corto y largo, 12 s de muestreo por caso). Antes: con freno 0.2 muchos extremos quedaban en ~20° y el texto se leía cortado.
+ID: TC-PEND-26 — Caso: "Tiempo en pantalla" = 8 s en un carrusel péndulo + banner. Tipo: happy. Esperado: el péndulo se queda ~8 s y el banner sigue con el tiempo general (5 s). Resultado: ok 2026-12-01 (simulado: 8,5 s y 4,4 s medidos, incluye la animación de cambio).
+ID: TC-PEND-27 — Caso: bajar "Tiempo en pantalla" por debajo de lo necesario para todos los pares. Tipo: edge. Esperado: aviso "no llegan a verse todos los pares" con el mínimo y botón "Usar N s" que lo corrige. Resultado: ok 2026-12-01 (editor aislado).
+ID: TC-PEND-28 — Caso: péndulo guardado antes de existir "Tiempo en pantalla". Tipo: edge. Esperado: abre con el tiempo automático (lo justo para todos sus pares) y el carrusel lo respeta. Resultado: no probado con datos reales.
 
 ### Matriz de cobertura — Slide péndulo
 
 | Módulo | happy | edge | failure | security | a11y | cross-browser |
 |---|---|---|---|---|---|---|
-| Carrusel público | 01-04, 12 | 11, 23, 24 | 06 | 07 | 05, 09, 10 | 08, 21 |
-| Panel / editor | 14, 17, 19, 20 | 15, 16, 22 | 18 | — | — | 21 |
+| Carrusel público | 01-04, 12, 25, 26 | 11, 23, 24 | 06 | 07 | 05, 09, 10 | 08, 21 |
+| Panel / editor | 14, 17, 19, 20 | 15, 16, 22, 27, 28 | 18 | — | — | 21 |

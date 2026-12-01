@@ -2,6 +2,7 @@ import { ImagePlus, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { ColorField, SegmentedField, SliderField, TextField } from '../BannerEditor/controls';
 import {
   PENDULUM_LIMITS,
+  secondsToShowAllPairs,
   type PendulumDesign,
   type PendulumFont,
   type PendulumPair,
@@ -123,6 +124,9 @@ export const MotionSection = ({ design, onPatch }: SectionProps) => (
       unit="°"
       onChange={(maxAngle) => onPatch({ maxAngle })}
     />
+    <p className="be-field__hint">
+      La ficha siempre llega a destapar el texto entero: si el texto es ancho, se abre un poco más que este ángulo.
+    </p>
     <SliderField
       label="Freno del aire (amortiguación)"
       value={design.damping}
@@ -131,6 +135,35 @@ export const MotionSection = ({ design, onPatch }: SectionProps) => (
       step={0.1}
       onChange={(damping) => onPatch({ damping })}
     />
-    <p className="be-field__hint">Con más freno la ficha pierde impulso antes y recibe empujones más seguido.</p>
+    <p className="be-field__hint">Con más freno se nota más cómo pierde y recupera impulso en cada pasada.</p>
   </section>
 );
+
+export const ScreenTimeSection = ({ design, onPatch }: SectionProps) => {
+  const neededSeconds = secondsToShowAllPairs(design.pairs.length, design.periodSeconds);
+  const showsAllPairs = design.slideSeconds >= neededSeconds;
+  return (
+    <section className="be-panel__section be-panel__section--divided" aria-labelledby="pe-time-title">
+      <div className="be-panel__heading"><h3 id="pe-time-title">Tiempo en pantalla</h3></div>
+      <SliderField
+        label="Segundos antes de pasar al siguiente slide"
+        value={design.slideSeconds}
+        min={PENDULUM_LIMITS.minSlideSeconds}
+        max={PENDULUM_LIMITS.maxSlideSeconds}
+        step={1}
+        unit=" s"
+        onChange={(slideSeconds) => onPatch({ slideSeconds })}
+      />
+      <p className={`be-field__hint${showsAllPairs ? '' : ' pe-hint--warning'}`} role={showsAllPairs ? undefined : 'status'}>
+        {showsAllPairs
+          ? `Solo cambia este slide; el resto del carrusel sigue igual. Alcanza para mostrar los ${design.pairs.length} pares (mínimo ${neededSeconds} s).`
+          : `Con ${design.slideSeconds} s no llegan a verse todos los pares: hacen falta al menos ${neededSeconds} s.`}
+      </p>
+      {!showsAllPairs && (
+        <button type="button" className="be-btn be-btn--outline" onClick={() => onPatch({ slideSeconds: neededSeconds })}>
+          Usar {neededSeconds} s
+        </button>
+      )}
+    </section>
+  );
+};
