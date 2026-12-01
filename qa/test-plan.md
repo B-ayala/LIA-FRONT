@@ -2745,7 +2745,7 @@ ID: TC-CART-12 — Caso: sesión de admin. Tipo: permisos. Esperado: no se sincr
 
 ## Casos — Slide péndulo del carrusel (2026-12-01)
 
-Pre-condición: script SQL `BACK/lia-store/db/migrations/2026-12-01_add_carousel_pendulum_slides.sql` aplicado. Los "ok" de abajo son en Chromium (Playwright) con la fila del carrusel simulada (respuesta de Supabase interceptada) y el editor montado aparte con guardado simulado: el login admin no anduvo en local (el backend no levanta). Falta repetirlos con la base real y el panel.
+Pre-condición: script SQL `BACK/lia-store/db/migrations/2026-12-01_add_carousel_pendulum_slides.sql` aplicado (en producción desde 2026-12-01). Los "ok" de abajo son en Chromium (Playwright) con la fila del carrusel simulada (respuesta de Supabase interceptada) y el editor montado aparte con guardado simulado: el login admin no anduvo en local (el backend no levanta). Falta repetirlos con la base real y el panel.
 
 ID: TC-PEND-01 — Caso: slide péndulo activo en desktop (1440 px). Tipo: happy. Esperado: la ficha 3D con el logo cuelga del cordón y se balancea; la pregunta queda a la izquierda del cordón y la respuesta a la derecha. Resultado: ok 2026-12-01 (simulado).
 ID: TC-PEND-02 — Caso: esperar ~9 s con 3 pares. Tipo: happy. Esperado: cada balanceo completo muestra el par siguiente y vuelve al primero. Resultado: ok 2026-12-01 (simulado).

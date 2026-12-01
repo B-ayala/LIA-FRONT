@@ -37,6 +37,12 @@ const CHECK_VIOLATION_CODE = '23514';
 const MISSING_PENDULUM_SCRIPT_MESSAGE =
     'La base todavía no acepta slides péndulo. Corré el script SQL 2026-12-01_add_carousel_pendulum_slides.sql en Supabase y reintentá.';
 
+// RLS rechazó la escritura: el pedido salió sin sesión de admin (el access
+// token venció y no se pudo renovar), no es un problema del diseño.
+const RLS_VIOLATION_CODE = '42501';
+const SESSION_EXPIRED_MESSAGE =
+    'Tu sesión de administrador venció y no se guardó nada. Recargá la página, iniciá sesión si te lo pide y volvé a armar el slide.';
+
 const errorCode = (error: unknown): string | undefined =>
     typeof error === 'object' && error !== null ? (error as { code?: string }).code : undefined;
 
@@ -45,6 +51,7 @@ const toBannerSaveError = (error: unknown): unknown => {
     const code = errorCode(error);
     if (code === MISSING_MIGRATION_CODE) return new Error(MISSING_MIGRATION_MESSAGE);
     if (code === CHECK_VIOLATION_CODE) return new Error(MISSING_PENDULUM_SCRIPT_MESSAGE);
+    if (code === RLS_VIOLATION_CODE) return new Error(SESSION_EXPIRED_MESSAGE);
     return error;
 };
 
