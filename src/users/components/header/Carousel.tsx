@@ -11,6 +11,8 @@ import { useRefetchOnVisible } from '../../../hooks/useRefetchOnVisible';
 import { useNavbarToneStore } from '../../../store/navbarToneStore';
 import LiaLoader from '../../../components/common/LiaLoader/LiaLoader';
 import BannerCanvas from '../../../components/common/BannerCanvas/BannerCanvas';
+import PendulumSlide from '../../../components/common/PendulumSlide/PendulumSlide';
+import { pendulumImageUrls, pendulumSlideDurationMs, type PendulumDesign } from '../../../utils/carouselPendulum';
 import CarouselSlideImages, { CAROUSEL_LOADING_LABEL } from './CarouselSlideImages';
 import logoImg from '../../../assets/img/logo.jpeg';
 import './Carousel.css';
@@ -19,7 +21,8 @@ import './Carousel.css';
 // cruza varias fotos y no puede tener un color por cada una.
 type Slide =
   | { kind: 'images'; images: string[]; navbarColor: string | null }
-  | { kind: 'banner'; design: BannerDesign; navbarColor: string | null };
+  | { kind: 'banner'; design: BannerDesign; navbarColor: string | null }
+  | { kind: 'pendulum'; design: PendulumDesign; navbarColor: string | null };
 
 type DeviceType = 'desktop' | 'mobile';
 
@@ -59,6 +62,9 @@ const toSlide = (group: CarouselItem[]): Slide => {
   if (first.kind === 'banner') {
     return { kind: 'banner', design: first.design, navbarColor: first.navbarColor };
   }
+  if (first.kind === 'pendulum') {
+    return { kind: 'pendulum', design: first.design, navbarColor: first.navbarColor };
+  }
   return {
     kind: 'images',
     images: group.flatMap((item) => (item.kind === 'image' ? [item.url] : [])),
@@ -69,10 +75,15 @@ const toSlide = (group: CarouselItem[]): Slide => {
 const groupIntoSlides = (items: CarouselItem[], layout: CarouselLayout, isMobile: boolean): Slide[] =>
   groupBySlide(items, imagesPerSlide(layout, isMobile)).map(toSlide);
 
-const getSlideImageUrls = (slide: Slide, viewport: CarouselViewport, deviceType: DeviceType): string[] =>
-  slide.kind === 'banner'
-    ? bannerImageUrls(slide.design, BANNER_REFERENCE_WIDTH[deviceType])
-    : slide.images.map((url) => buildCarouselImageUrl(url, viewport, slide.images.length));
+const getSlideImageUrls = (slide: Slide, viewport: CarouselViewport, deviceType: DeviceType): string[] => {
+  if (slide.kind === 'banner') return bannerImageUrls(slide.design, BANNER_REFERENCE_WIDTH[deviceType]);
+  if (slide.kind === 'pendulum') return pendulumImageUrls(slide.design);
+  return slide.images.map((url) => buildCarouselImageUrl(url, viewport, slide.images.length));
+};
+
+// El péndulo se queda lo que tarda en mostrar todas sus preguntas.
+const slideDurationMs = (slide: Slide): number =>
+  slide.kind === 'pendulum' ? Math.max(AUTOPLAY_INTERVAL_MS, pendulumSlideDurationMs(slide.design)) : AUTOPLAY_INTERVAL_MS;
 
 const Carousel = () => {
   const [loaded, setLoaded] = useState<LoadedCarousel | null>(null);
@@ -187,7 +198,7 @@ const Carousel = () => {
 
     preloadImages(getSlideImageUrls(slides[currentSlide], viewport, deviceType))
       .then(() => Promise.all([
-        new Promise<void>((resolve) => { timerId = setTimeout(resolve, AUTOPLAY_INTERVAL_MS); }),
+        new Promise<void>((resolve) => { timerId = setTimeout(resolve, slideDurationMs(slides[currentSlide])); }),
         preloadImages(getSlideImageUrls(slides[nextIndex], viewport, deviceType)),
       ]))
       .then(() => {
@@ -237,9 +248,11 @@ const Carousel = () => {
           }}
           className="carousel-slide"
         >
-          {visibleSlide.kind === 'banner' ? (
+          {visibleSlide.kind === 'banner' && (
             <BannerCanvas design={visibleSlide.design} referenceWidth={BANNER_REFERENCE_WIDTH[deviceType]} />
-          ) : (
+          )}
+          {visibleSlide.kind === 'pendulum' && <PendulumSlide design={visibleSlide.design} />}
+          {visibleSlide.kind === 'images' && (
             <CarouselSlideImages
               sources={visibleSlide.images.map((url) => buildCarouselImageUrl(url, viewport, visibleSlide.images.length))}
               isFirstSlide={currentSlide === 0}

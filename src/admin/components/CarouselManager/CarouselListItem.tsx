@@ -2,6 +2,7 @@ import { Reorder } from 'framer-motion';
 import { Trash2, Copy, GripVertical, EyeOff, Eye, Pencil } from 'lucide-react';
 import type { CarouselImage } from '../../store/adminStore';
 import BannerCanvas from '../../../components/common/BannerCanvas/BannerCanvas';
+import PendulumSlide from '../../../components/common/PendulumSlide/PendulumSlide';
 import { BANNER_REFERENCE_WIDTH } from '../../../utils/carouselBanner';
 
 export interface SlidePosition {
@@ -24,7 +25,9 @@ interface CarouselListItemProps {
 const CarouselListItem = ({ image, position, onToggle, onDelete, onCopy, onEditBanner, onEditNavbar }: CarouselListItemProps) => {
     const { slideNumber, positionInSlide, slideSize, isFirstInSlide } = position;
     const bannerDesign = image.kind === 'banner' ? image.design : null;
-    const isBanner = bannerDesign !== null;
+    const pendulumDesign = image.kind === 'pendulum' ? image.pendulum : null;
+    const isBanner = bannerDesign !== null || pendulumDesign !== null;
+    const kindLabel = pendulumDesign ? 'Slide péndulo' : 'Banner editable';
 
     return (
         <Reorder.Item
@@ -38,14 +41,15 @@ const CarouselListItem = ({ image, position, onToggle, onDelete, onCopy, onEditB
                 <GripVertical size={20} />
             </div>
 
-            {bannerDesign ? (
+            {isBanner ? (
                 <button
                     type="button"
                     className={`carousel-img-preview carousel-banner-preview carousel-banner-preview--${image.deviceType}`}
                     onClick={() => onEditBanner(image)}
-                    aria-label={`Editar banner del slide ${slideNumber}`}
+                    aria-label={`Editar ${kindLabel.toLowerCase()} del slide ${slideNumber}`}
                 >
-                    <BannerCanvas design={bannerDesign} referenceWidth={BANNER_REFERENCE_WIDTH[image.deviceType]} />
+                    {bannerDesign && <BannerCanvas design={bannerDesign} referenceWidth={BANNER_REFERENCE_WIDTH[image.deviceType]} />}
+                    {pendulumDesign && <PendulumSlide design={pendulumDesign} mode="static" />}
                 </button>
             ) : (
                 <div className="carousel-img-preview">
@@ -55,7 +59,7 @@ const CarouselListItem = ({ image, position, onToggle, onDelete, onCopy, onEditB
 
             <div className="carousel-item-info">
                 <span className="carousel-order">
-                    #{image.order} {isBanner ? '(Banner editable)' : `(Posición ${positionInSlide}/${slideSize})`}
+                    #{image.order} {isBanner ? `(${kindLabel})` : `(Posición ${positionInSlide}/${slideSize})`}
                 </span>
                 <button
                     type="button"
@@ -86,8 +90,8 @@ const CarouselListItem = ({ image, position, onToggle, onDelete, onCopy, onEditB
                         type="button"
                         className="admin-action-btn edit"
                         onClick={() => onEditBanner(image)}
-                        title="Editar banner"
-                        aria-label="Editar banner"
+                        title={`Editar ${kindLabel.toLowerCase()}`}
+                        aria-label={`Editar ${kindLabel.toLowerCase()}`}
                     >
                         <Pencil size={18} />
                     </button>

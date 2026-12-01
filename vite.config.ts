@@ -18,6 +18,11 @@ export default defineConfig({
             return 'colorthief'
           }
 
+          // Three.js pesa ~150 KB gzip: solo lo baja el slide péndulo (import dinámico).
+          if (id.includes('node_modules/three/')) {
+            return 'three'
+          }
+
           if (id.includes('@mui') || id.includes('@emotion')) {
             return 'mui'
           }

@@ -102,19 +102,19 @@ const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const WEIGHTS: readonly BannerWeight[] = [400, 600, 800];
 const ALIGNS: readonly BannerAlign[] = ['left', 'center', 'right'];
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const clampNumber = (value: unknown, min: number, max: number, fallback: number): number =>
+export const clampNumber = (value: unknown, min: number, max: number, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 
 const expandHex = (hex: string): string =>
   hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex;
 
-const cleanColor = (value: unknown, fallback: string): string =>
+export const cleanColor = (value: unknown, fallback: string): string =>
   typeof value === 'string' && HEX_COLOR.test(value) ? expandHex(value.toLowerCase()) : fallback;
 
-const cleanText = (value: unknown, maxLength: number): string =>
+export const cleanText = (value: unknown, maxLength: number): string =>
   typeof value === 'string' ? value.slice(0, maxLength) : '';
 
 export const isSafeImageUrl = (value: string): boolean =>
@@ -124,7 +124,7 @@ export const isSafeImageUrl = (value: string): boolean =>
 export const isSafeHref = (value: string): boolean =>
   value.length <= BANNER_LIMITS.maxUrlLength && (/^\/(?!\/)/.test(value) || /^https:\/\//i.test(value));
 
-const cleanImageUrl = (value: unknown): string => {
+export const cleanImageUrl = (value: unknown): string => {
   const url = typeof value === 'string' ? value.trim() : '';
   return isSafeImageUrl(url) ? url : '';
 };

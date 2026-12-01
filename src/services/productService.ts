@@ -11,6 +11,7 @@ import { announceCatalogChanged } from './catalogService';
 import { loadCategoriesTree } from './categoryTree';
 import { invalidateCarouselCaches } from '../utils/carouselCacheBus';
 import { parseBannerDesign, type BannerDesign } from '../utils/carouselBanner';
+import { parsePendulumDesign, type PendulumDesign } from '../utils/carouselPendulum';
 import { parseProductCardOptions } from '../utils/productCardOptions';
 import { parseNavbarColor } from '../utils/navbarColor';
 
@@ -588,11 +589,20 @@ export interface CarouselImageRow {
   order: number;
   isActive: boolean;
   deviceType: 'desktop' | 'mobile';
-  kind: 'image' | 'banner';
+  kind: CarouselRowKind;
   design: BannerDesign | null;
+  // Mismo campo `design` de la base, ya interpretado como péndulo.
+  pendulum: PendulumDesign | null;
   // Color del menú sobre este slide; null = el global de Config. del sitio.
   navbarColor: string | null;
 }
+
+export type CarouselRowKind = 'image' | 'banner' | 'pendulum';
+
+const ROW_KINDS: readonly CarouselRowKind[] = ['image', 'banner', 'pendulum'];
+
+const parseRowKind = (value: unknown): CarouselRowKind =>
+  ROW_KINDS.includes(value as CarouselRowKind) ? (value as CarouselRowKind) : 'image';
 
 // Si la migración de banners aún no corrió, `kind` no existe y toda fila es una
 // imagen. El diseño pasa por el saneado: un banner con diseño ilegible se
@@ -603,8 +613,9 @@ const mapCarouselRow = (row: Record<string, unknown>): CarouselImageRow => ({
   order: row.order as number,
   isActive: row.is_active as boolean,
   deviceType: (row.device_type as 'desktop' | 'mobile') ?? 'desktop',
-  kind: row.kind === 'banner' ? 'banner' : 'image',
+  kind: parseRowKind(row.kind),
   design: row.kind === 'banner' ? parseBannerDesign(row.design) : null,
+  pendulum: row.kind === 'pendulum' ? parsePendulumDesign(row.design) : null,
   navbarColor: parseNavbarColor(row.navbar_color),
 });
 
@@ -645,17 +656,18 @@ export const insertCarouselImage = async (
   return mapCarouselRow(data);
 };
 
-// Los banners guardan su composición en `design`; `url` queda vacío (ver la
-// migración 2026-10-15_add_carousel_banner_slides.sql).
+// Banners y péndulos guardan su composición en `design`; `url` queda vacío (ver
+// 2026-10-15_add_carousel_banner_slides.sql y 2026-12-01_add_carousel_pendulum_slides.sql).
 export const insertCarouselBanner = async (
-  design: BannerDesign,
+  design: BannerDesign | PendulumDesign,
   order: number,
   deviceType: 'desktop' | 'mobile',
-  navbarColor: string | null
+  navbarColor: string | null,
+  kind: Exclude<CarouselRowKind, 'image'> = 'banner'
 ): Promise<CarouselImageRow> => {
   const { data, error } = await supabase
     .from('carousel_images')
-    .insert([{ url: '', order, is_active: true, device_type: deviceType, kind: 'banner', design, navbar_color: navbarColor }])
+    .insert([{ url: '', order, is_active: true, device_type: deviceType, kind, design, navbar_color: navbarColor }])
     .select()
     .single();
   if (error) throw error;
@@ -665,7 +677,7 @@ export const insertCarouselBanner = async (
 
 export const updateCarouselImageDb = async (
   id: string,
-  changes: { url?: string; order?: number; is_active?: boolean; design?: BannerDesign; navbar_color?: string | null }
+  changes: { url?: string; order?: number; is_active?: boolean; design?: BannerDesign | PendulumDesign; navbar_color?: string | null }
 ): Promise<void> => {
   const { error } = await supabase
     .from('carousel_images')

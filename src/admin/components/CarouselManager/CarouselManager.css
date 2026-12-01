@@ -445,8 +445,9 @@
     line-height: 1.35;
 }
 
-/* Miniatura del banner en la lista: es el propio lienzo, así que escala solo. */
+/* Miniatura del banner/péndulo en la lista: es el propio lienzo, así que escala solo. */
 .carousel-banner-preview {
+    position: relative;
     padding: 0;
     border: 1px solid #cbd5e1;
     cursor: pointer;

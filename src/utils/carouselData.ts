@@ -41,6 +41,9 @@ async function fetchOnce(deviceType: DeviceType): Promise<CarouselData> {
     if (image.kind === 'banner') {
       return image.design ? [{ kind: 'banner', design: image.design, navbarColor: image.navbarColor }] : [];
     }
+    if (image.kind === 'pendulum') {
+      return image.pendulum ? [{ kind: 'pendulum', design: image.pendulum, navbarColor: image.navbarColor }] : [];
+    }
     return [{ kind: 'image', url: image.url, navbarColor: image.navbarColor }];
   });
 

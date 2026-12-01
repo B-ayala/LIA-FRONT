@@ -454,7 +454,20 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
   (modo `editing`: arrastre por pointer events, resize, teclado); los textos usan `cqw`, así que
   escalan con el ancho. El editor es un chunk lazy con deshacer/rehacer (`useBannerHistory`).
   `groupBySlide` (`utils/carouselSlides.ts`) agrupa las fotos según el layout y deja cada banner
-  como slide propio; lo usan el carrusel y el admin para numerar igual.
+  o péndulo como slide propio; lo usan el carrusel y el admin para numerar igual.
+- **Slide péndulo** (`kind = 'pendulum'` en `carousel_images`, editor `PendulumEditor`): una ficha
+  3D con el logo cuelga de un cordón y se balancea; el cordón hace de cortina entre una pregunta
+  (izquierda) y su respuesta (derecha), y cada balanceo completo pasa al par siguiente. Toda la
+  configuración (`PendulumDesign`: pares de textos, logo, colores, tipografía, período, ángulo,
+  amortiguación) vive en `carousel_images.design` y se sanea al leerla (`parsePendulumDesign`, en
+  `utils/carouselPendulum.ts`). `PendulumSlide` (`components/common/PendulumSlide/`) separa física
+  pura (`pendulumPhysics.ts`), geometría de pantalla (`pendulumLayout.ts`, clip-path del texto y
+  giro del brazo escritos directo en el DOM por frame) y la escena Three.js (`pendulumScene.ts`,
+  chunk `three` cargado por import dinámico solo si hay un péndulo). Se pausa fuera de pantalla,
+  con la pestaña oculta o si el slide no está activo, libera el contexto WebGL al desmontar, y
+  sin WebGL o con "reducir movimiento" muestra la versión quieta. El carrusel deja el péndulo en
+  pantalla lo que tardan todos sus pares (`pendulumSlideDurationMs`). La miniatura del listado
+  admin usa `mode="static"` (sin WebGL). Flujo en `docs/flows/flow-slide-pendulo.md`.
 - **Color del menú por slide**: el navbar es transparente sobre el carrusel en el Home y su color
   de texto sale del slide visible. `Carousel` publica `navbarColor` del slide actual en
   `store/navbarToneStore.ts` y `NavBar` lo aplica (`slideColor ?? navbarStyle.overlayTextColor`;

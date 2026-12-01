@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { Reorder } from 'framer-motion';
-import { Monitor, Smartphone, GalleryHorizontal, Columns3, Check, LayoutTemplate } from 'lucide-react';
+import { Monitor, Smartphone, GalleryHorizontal, Columns3, Check, LayoutTemplate, MessageCircleQuestion } from 'lucide-react';
 import { useAdminStore, type CarouselImage } from '../../store/adminStore';
 import {
     fetchAllCarouselImages,
@@ -14,28 +14,44 @@ import {
     type CarouselLayout,
 } from '../../../services/productService';
 import { createStarterDesign, type BannerDesign } from '../../../utils/carouselBanner';
+import { createStarterPendulum, type PendulumDesign } from '../../../utils/carouselPendulum';
 import { groupBySlide, imagesPerSlide } from '../../../utils/carouselSlides';
 import LiaLoader from '../../../components/common/LiaLoader/LiaLoader';
 import CarouselListItem, { type SlidePosition } from './CarouselListItem';
 import './CarouselManager.css';
 
 const BannerEditor = lazy(() => import('../BannerEditor/BannerEditor'));
+const PendulumEditor = lazy(() => import('../PendulumEditor/PendulumEditor'));
 const NavbarColorDialog = lazy(() => import('../NavbarColor/NavbarColorDialog'));
 const ConfirmationModal = lazy(() => import('../../../components/common/Modal/ConfirmationModal'));
 
 type DeviceView = 'desktop' | 'mobile';
-type EditorState = { mode: 'new' } | { mode: 'edit'; image: CarouselImage } | null;
+type DesignKind = 'banner' | 'pendulum';
+type EditorState = { mode: 'new'; kind: DesignKind } | { mode: 'edit'; kind: DesignKind; image: CarouselImage } | null;
 
 const MISSING_MIGRATION_CODE = 'PGRST204';
 const MISSING_MIGRATION_MESSAGE =
     'La base todavía no tiene las migraciones del carrusel (2026-10-15_add_carousel_banner_slides.sql y 2026-10-16_add_navbar_color_to_carousel_images.sql). Aplicalas en Supabase y reintentá.';
+// Violación de CHECK: la base todavía no acepta el tipo de slide "pendulum".
+const CHECK_VIOLATION_CODE = '23514';
+const MISSING_PENDULUM_SCRIPT_MESSAGE =
+    'La base todavía no acepta slides péndulo. Corré el script SQL 2026-12-01_add_carousel_pendulum_slides.sql en Supabase y reintentá.';
 
-const isMissingColumnError = (error: unknown): boolean =>
-    typeof error === 'object' && error !== null && (error as { code?: string }).code === MISSING_MIGRATION_CODE;
+const errorCode = (error: unknown): string | undefined =>
+    typeof error === 'object' && error !== null ? (error as { code?: string }).code : undefined;
 
-// Mensaje que el editor le muestra al admin: solo el caso accionable tiene texto propio.
-const toBannerSaveError = (error: unknown): unknown =>
-    isMissingColumnError(error) ? new Error(MISSING_MIGRATION_MESSAGE) : error;
+// Mensaje que el editor le muestra al admin: solo los casos accionables tienen texto propio.
+const toBannerSaveError = (error: unknown): unknown => {
+    const code = errorCode(error);
+    if (code === MISSING_MIGRATION_CODE) return new Error(MISSING_MIGRATION_MESSAGE);
+    if (code === CHECK_VIOLATION_CODE) return new Error(MISSING_PENDULUM_SCRIPT_MESSAGE);
+    return error;
+};
+
+const DELETE_COPY: Record<DesignKind, { title: string; message: string }> = {
+    banner: { title: '¿Eliminar este banner?', message: 'Se pierde todo el diseño y no se puede recuperar.' },
+    pendulum: { title: '¿Eliminar este slide péndulo?', message: 'Se pierden las preguntas, los colores y la configuración. No se puede recuperar.' },
+};
 
 const CarouselManager = () => {
     const { carouselImages, setCarouselImages, updateCarouselImage, deleteCarouselImage } = useAdminStore();
@@ -77,7 +93,7 @@ const CarouselManager = () => {
                 positions.set(img.id, {
                     slideNumber: groupIndex + 1,
                     positionInSlide: index + 1,
-                    slideSize: group.length === 1 && img.kind === 'banner' ? 1 : imgsPerSlide,
+                    slideSize: group.length === 1 && img.kind !== 'image' ? 1 : imgsPerSlide,
                     isFirstInSlide: index === 0,
                 });
             });
@@ -122,21 +138,30 @@ const CarouselManager = () => {
         }
     };
 
-    const handleSaveBanner = async (design: BannerDesign, navbarColor: string | null) => {
+    const handleSaveDesign = async (design: BannerDesign | PendulumDesign, navbarColor: string | null) => {
         if (!editor) return;
         try {
             if (editor.mode === 'edit') {
                 await updateCarouselImageDb(editor.image.id, { design, navbar_color: navbarColor });
-                updateCarouselImage(editor.image.id, { design, navbarColor });
+                // El cast es seguro: cada editor solo guarda diseños de su tipo.
+                const localPatch = editor.kind === 'pendulum'
+                    ? { pendulum: design as PendulumDesign, navbarColor }
+                    : { design: design as BannerDesign, navbarColor };
+                updateCarouselImage(editor.image.id, localPatch);
             } else {
                 const nextOrder = Math.max(0, ...filteredImages.map(img => img.order)) + 1;
-                const created = await insertCarouselBanner(design, nextOrder, viewMode, navbarColor);
+                const created = await insertCarouselBanner(design, nextOrder, viewMode, navbarColor, editor.kind);
                 setCarouselImages([...carouselImages, created]);
             }
         } catch (saveError) {
             throw toBannerSaveError(saveError);
         }
         setEditor(null);
+    };
+
+    const openEditor = (image: CarouselImage) => {
+        if (image.kind === 'image') return;
+        setEditor({ mode: 'edit', kind: image.kind, image });
     };
 
     const handleSaveNavbarColor = async (color: string | null) => {
@@ -180,9 +205,9 @@ const CarouselManager = () => {
         }
     };
 
-    // Un banner es trabajo de diseño: se confirma antes de borrarlo.
+    // Un banner o un péndulo es trabajo de diseño: se confirma antes de borrarlo.
     const handleDelete = (img: CarouselImage) => {
-        if (img.kind === 'banner') {
+        if (img.kind !== 'image') {
             setBannerToDelete(img);
         } else {
             void deleteImage(img.id);
@@ -259,18 +284,26 @@ const CarouselManager = () => {
                 {currentLayout === 'single'
                     ? `Single (${deviceLabel}): cada imagen que agregues es un slide completo.`
                     : `Collage (${deviceLabel}): cada slide muestra ${imgsPerSlide} imágenes, agrupadas de a ${imgsPerSlide} según el orden establecido.`}
-                {' '}Los banners editables siempre ocupan un slide completo.
+                {' '}Los banners editables y los slides péndulo siempre ocupan un slide completo.
             </p>
 
             {error && (
                 <p className="carousel-manager-error" role="alert">{error}</p>
             )}
 
-            <button type="button" className="add-banner-btn" onClick={() => setEditor({ mode: 'new' })}>
+            <button type="button" className="add-banner-btn" onClick={() => setEditor({ mode: 'new', kind: 'banner' })}>
                 <span className="add-banner-btn__icon"><LayoutTemplate size={22} /></span>
                 <span className="add-banner-btn__text">
                     <span className="add-banner-btn__title">Crear banner editable ({deviceLabel})</span>
                     <span className="add-banner-btn__desc">Armá un slide con título, subtítulo, botón y fotos opcionales; movelos y cambiá los colores a gusto.</span>
+                </span>
+            </button>
+
+            <button type="button" className="add-banner-btn" onClick={() => setEditor({ mode: 'new', kind: 'pendulum' })}>
+                <span className="add-banner-btn__icon"><MessageCircleQuestion size={22} /></span>
+                <span className="add-banner-btn__text">
+                    <span className="add-banner-btn__title">Crear slide péndulo ({deviceLabel})</span>
+                    <span className="add-banner-btn__desc">Una ficha 3D con tu logo se balancea y, a su paso, muestra preguntas a la izquierda y sus respuestas a la derecha.</span>
                 </span>
             </button>
 
@@ -318,7 +351,7 @@ const CarouselManager = () => {
                                 onToggle={handleToggle}
                                 onDelete={handleDelete}
                                 onCopy={handleCopy}
-                                onEditBanner={(image) => setEditor({ mode: 'edit', image })}
+                                onEditBanner={openEditor}
                                 onEditNavbar={setNavbarTarget}
                             />
                         ))}
@@ -333,7 +366,7 @@ const CarouselManager = () => {
                 </>
             )}
 
-            {editor && (
+            {editor?.kind === 'banner' && (
                 <Suspense fallback={<div className="banner-editor-loading"><LiaLoader size="lg" /></div>}>
                     <BannerEditor
                         key={editor.mode === 'edit' ? editor.image.id : 'new'}
@@ -341,7 +374,21 @@ const CarouselManager = () => {
                         isNew={editor.mode === 'new'}
                         initialDesign={editor.mode === 'edit' && editor.image.design ? editor.image.design : createStarterDesign(viewMode)}
                         initialNavbarColor={editor.mode === 'edit' ? editor.image.navbarColor : null}
-                        onSave={handleSaveBanner}
+                        onSave={handleSaveDesign}
+                        onClose={() => setEditor(null)}
+                    />
+                </Suspense>
+            )}
+
+            {editor?.kind === 'pendulum' && (
+                <Suspense fallback={<div className="banner-editor-loading"><LiaLoader size="lg" /></div>}>
+                    <PendulumEditor
+                        key={editor.mode === 'edit' ? editor.image.id : 'new'}
+                        device={viewMode}
+                        isNew={editor.mode === 'new'}
+                        initialDesign={editor.mode === 'edit' && editor.image.pendulum ? editor.image.pendulum : createStarterPendulum()}
+                        initialNavbarColor={editor.mode === 'edit' ? editor.image.navbarColor : null}
+                        onSave={handleSaveDesign}
                         onClose={() => setEditor(null)}
                     />
                 </Suspense>
@@ -361,8 +408,8 @@ const CarouselManager = () => {
                     <ConfirmationModal
                         isOpen
                         status="error"
-                        title="¿Eliminar este banner?"
-                        message="Se pierde todo el diseño y no se puede recuperar."
+                        title={DELETE_COPY[bannerToDelete.kind === 'pendulum' ? 'pendulum' : 'banner'].title}
+                        message={DELETE_COPY[bannerToDelete.kind === 'pendulum' ? 'pendulum' : 'banner'].message}
                         actionButtonText="Eliminar"
                         cancelButtonText="Cancelar"
                         onActionClick={() => void deleteImage(bannerToDelete.id)}

@@ -2742,3 +2742,39 @@ ID: TC-CART-09 — Caso: terminar una compra en un dispositivo. Tipo: happy. Esp
 ID: TC-CART-10 — Caso: producto del carrito guardado que pasó a inactivo. Tipo: edge. Esperado: no aparece al traer el carrito. Resultado: no probado.
 ID: TC-CART-11 — Caso: todo lo anterior con backend real, Safari iOS y Android. Tipo: cross-browser. Resultado: no probado.
 ID: TC-CART-12 — Caso: sesión de admin. Tipo: permisos. Esperado: no se sincroniza ningún carrito. Resultado: no probado.
+
+## Casos — Slide péndulo del carrusel (2026-12-01)
+
+Pre-condición: script SQL `BACK/lia-store/db/migrations/2026-12-01_add_carousel_pendulum_slides.sql` aplicado. Los "ok" de abajo son en Chromium (Playwright) con la fila del carrusel simulada (respuesta de Supabase interceptada) y el editor montado aparte con guardado simulado: el login admin no anduvo en local (el backend no levanta). Falta repetirlos con la base real y el panel.
+
+ID: TC-PEND-01 — Caso: slide péndulo activo en desktop (1440 px). Tipo: happy. Esperado: la ficha 3D con el logo cuelga del cordón y se balancea; la pregunta queda a la izquierda del cordón y la respuesta a la derecha. Resultado: ok 2026-12-01 (simulado).
+ID: TC-PEND-02 — Caso: esperar ~9 s con 3 pares. Tipo: happy. Esperado: cada balanceo completo muestra el par siguiente y vuelve al primero. Resultado: ok 2026-12-01 (simulado).
+ID: TC-PEND-03 — Caso: agarrar la ficha con el mouse, arrastrarla y soltarla. Tipo: happy. Esperado: sigue al puntero mientras se arrastra y al soltar se balancea con la inercia del lanzamiento. Resultado: ok 2026-12-01 (simulado).
+ID: TC-PEND-04 — Caso: mobile 375 px. Tipo: happy. Esperado: ficha y texto más chicos, nada cortado, pixel ratio máximo 2. Resultado: ok 2026-12-01 (simulado, emulado; falta dispositivo real).
+ID: TC-PEND-05 — Caso: con "reducir movimiento" activado en el sistema. Tipo: a11y. Esperado: ficha quieta en el centro, primer par con la pregunta a la izquierda y la respuesta a la derecha, sin canvas WebGL. Resultado: ok 2026-12-01 (simulado).
+ID: TC-PEND-06 — Caso: navegador sin WebGL. Tipo: failure. Esperado: versión quieta con la imagen del logo, sin errores de la app. Resultado: ok 2026-12-01 (simulado; Three.js deja su propio aviso en consola).
+ID: TC-PEND-07 — Caso: diseño adulterado en la base (texto con `<img onerror>`, logo `javascript:`, color inválido). Tipo: security. Esperado: el texto se muestra literal, se usa el logo de la tienda y el color por defecto; no se ejecuta nada. Resultado: ok 2026-12-01 (simulado).
+ID: TC-PEND-08 — Caso: tocar y arrastrar la ficha en un celular real. Tipo: happy. Esperado: la página no scrollea mientras se arrastra; tocar fuera de la ficha scrollea normal. Resultado: no probado.
+ID: TC-PEND-09 — Caso: con el teclado, Tab hasta la ficha y usar flechas / Enter. Tipo: a11y. Esperado: foco visible; las flechas la empujan. Resultado: ok 2026-12-01 parcial (la flecha izquierda la empuja; foco visible y Enter sin verificar a ojo).
+ID: TC-PEND-10 — Caso: lector de pantalla sobre el slide. Tipo: a11y. Esperado: lee la lista completa de preguntas y respuestas una sola vez. Resultado: no probado.
+ID: TC-PEND-11 — Caso: cambiar de pestaña y volver / scrollear el carrusel fuera de pantalla. Tipo: edge. Esperado: la animación se pausa y retoma sin saltos. Resultado: no probado.
+ID: TC-PEND-12 — Caso: carrusel con péndulo + fotos. Tipo: happy. Esperado: el péndulo queda en pantalla lo que tardan todos sus pares (mínimo 5 s) y después avanza; al salir del slide se libera el WebGL. Resultado: no probado.
+ID: TC-PEND-13 — Caso: visita sin slide péndulo activo. Tipo: performance. Esperado: no se descarga el chunk `three`. Resultado: ok 2026-12-01 (verificado en el build: solo se referencia desde el import dinámico).
+ID: TC-PEND-14 — Caso: Admin → Carrusel → "Crear slide péndulo", editar textos y colores. Tipo: happy. Esperado: la vista previa se actualiza en vivo (incluidos emojis). Resultado: ok 2026-12-01 (editor aislado).
+ID: TC-PEND-15 — Caso: guardar con un par a medio completar. Tipo: edge. Esperado: "Completá la pregunta y la respuesta del par N." y no guarda. Resultado: ok 2026-12-01 (editor aislado).
+ID: TC-PEND-16 — Caso: agregar pares hasta 8 / quitar hasta 1. Tipo: edge. Esperado: "Agregar par" se deshabilita en 8 con aviso; no se puede quitar el último. Resultado: no probado.
+ID: TC-PEND-17 — Caso: guardar, recargar el panel y el home. Tipo: happy. Esperado: el slide aparece en el listado (miniatura quieta) y en el home con lo configurado. Resultado: no probado (requiere base real).
+ID: TC-PEND-18 — Caso: guardar sin el script SQL aplicado. Tipo: failure. Esperado: mensaje "La base todavía no acepta slides péndulo. Corré el script SQL…". Resultado: no probado.
+ID: TC-PEND-19 — Caso: eliminar un slide péndulo. Tipo: happy. Esperado: pide confirmación antes de borrar. Resultado: no probado.
+ID: TC-PEND-20 — Caso: elegir otro logo de la galería y volver al de la tienda. Tipo: happy. Esperado: la ficha cambia de logo sin recargar. Resultado: no probado.
+ID: TC-PEND-21 — Caso: Safari iOS y Android Chrome. Tipo: cross-browser. Resultado: no probado.
+ID: TC-PEND-22 — Caso: salir del editor con cambios sin guardar (Volver, Escape o cerrar pestaña). Tipo: edge. Esperado: pide confirmación. Resultado: ok 2026-12-01 parcial (el aviso del navegador al cerrar/recargar apareció).
+ID: TC-PEND-23 — Caso: responsive con textos cortos y largos (120 caracteres) en 320×640, 375×740, 768×1024, 1024×768, 1440×900 y celular horizontal 740×360, animado y quieto. Tipo: edge. Esperado: el texto queda entre la ficha en reposo y los puntos del carrusel, nunca debajo del menú, sin scroll horizontal y con letra de al menos 12 px. Resultado: ok 2026-12-01 (24 combinaciones, emulado). Antes de corregir: a 1024×768 el texto largo quedaba tapado por la ficha, en horizontal se metía debajo del menú y en modo quieto bajaba a 6–8 px.
+ID: TC-PEND-24 — Caso: girar el celular con el slide en pantalla. Tipo: edge. Esperado: la ficha y el texto se reacomodan sin recargar. Resultado: no probado en dispositivo real.
+
+### Matriz de cobertura — Slide péndulo
+
+| Módulo | happy | edge | failure | security | a11y | cross-browser |
+|---|---|---|---|---|---|---|
+| Carrusel público | 01-04, 12 | 11, 23, 24 | 06 | 07 | 05, 09, 10 | 08, 21 |
+| Panel / editor | 14, 17, 19, 20 | 15, 16, 22 | 18 | — | — | 21 |

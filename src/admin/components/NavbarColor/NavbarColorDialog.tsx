@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X, Save } from 'lucide-react';
 import type { CarouselImage } from '../../store/adminStore';
 import BannerCanvas from '../../../components/common/BannerCanvas/BannerCanvas';
+import PendulumSlide from '../../../components/common/PendulumSlide/PendulumSlide';
 import LiaLoader from '../../../components/common/LiaLoader/LiaLoader';
 import { BANNER_REFERENCE_WIDTH, type BannerDesign } from '../../../utils/carouselBanner';
 import { buildCloudinaryUrl } from '../../../utils/cloudinary';
@@ -11,6 +12,7 @@ import NavbarColorControl from './NavbarColorControl';
 import NavbarPreviewBar from './NavbarPreviewBar';
 import { useBackdropColor } from './useBackdropColor';
 import { useBannerBackdrop } from './useBannerBackdrop';
+import { usePendulumBackdrop } from './usePendulumBackdrop';
 import './NavbarColor.css';
 
 interface NavbarColorDialogProps {
@@ -24,16 +26,20 @@ const EMPTY_DESIGN: BannerDesign = { background: '#ffffff', gradientTo: null, ba
 const PREVIEW_IMAGE_WIDTH = 960;
 const SAVE_ERROR = 'No pudimos guardar el color. Reintentá.';
 
-const PreviewMedia = ({ image, design }: { image: CarouselImage; design: BannerDesign | null }) =>
-  design
+const PreviewMedia = ({ image, design }: { image: CarouselImage; design: BannerDesign | null }) => {
+  if (image.pendulum) return <PendulumSlide design={image.pendulum} mode="static" />;
+  return design
     ? <BannerCanvas design={design} referenceWidth={BANNER_REFERENCE_WIDTH[image.deviceType]} />
     : <img className="nc-preview__img" src={buildCloudinaryUrl(image.url, { width: PREVIEW_IMAGE_WIDTH, crop: 'limit' })} alt="" />;
+};
 
-// Para un banner el contraste se mide contra su fondo; para una foto, contra la
-// franja superior de la imagen (donde queda el menú).
+// Para un banner o un péndulo el contraste se mide contra su fondo; para una
+// foto, contra la franja superior de la imagen (donde queda el menú).
 const useImageBackdrop = (image: CarouselImage, design: BannerDesign | null) => {
   const bannerBackdrop = useBannerBackdrop(design ?? EMPTY_DESIGN);
-  const photoBackdrop = useBackdropColor(design ? null : image.url, null);
+  const pendulumBackdrop = usePendulumBackdrop(image.pendulum);
+  const photoBackdrop = useBackdropColor(design || image.pendulum ? null : image.url, null);
+  if (image.pendulum) return pendulumBackdrop;
   return design ? bannerBackdrop : photoBackdrop;
 };
 
