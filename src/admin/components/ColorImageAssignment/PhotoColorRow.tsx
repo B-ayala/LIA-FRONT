@@ -1,7 +1,8 @@
+import { useRef } from 'react';
 import { Loader2 } from 'lucide-react';
 import { buildCloudinaryUrl } from '../../../utils/cloudinary';
 import { parseColorOption } from '../../../utils/constants';
-import type { ColorSuggestion } from '../../../utils/imageColors';
+import { MAX_PHOTOS_PER_COLOR, SOURCE_LABEL, type PhotoConflict, type PhotoHint } from './photoSuggestion';
 import type { PhotoAnalysis } from './useColorSuggestions';
 
 interface PhotoColorRowProps {
@@ -9,10 +10,13 @@ interface PhotoColorRowProps {
   position: number;
   colorOptions: string[];
   assignedColors: string[];
+  /** Colores que ya tienen el máximo de fotos: no admiten una más. */
+  fullColors: ReadonlySet<string>;
   /** false si la foto no es de Cloudinary: el backend no admite asociarla a un color. */
   assignable: boolean;
   analysis?: PhotoAnalysis;
-  suggestion: ColorSuggestion | null;
+  /** null si la foto ya tiene color asignado o no es asignable: lo guardado manda. */
+  hint: PhotoHint | null;
   onToggleColor: (color: string) => void;
   onMarkCommon: () => void;
   onApplySuggestion: () => void;
@@ -23,6 +27,15 @@ const THUMB_SIZE = 96;
 
 const ColorSwatch = ({ option }: { option: string }) => (
   <span className="cia-swatch" style={{ backgroundColor: parseColorOption(option).hex }} aria-hidden="true" />
+);
+
+const ConflictNote = ({ conflict }: { conflict: PhotoConflict }) => (
+  <p className="cia-note cia-note--warn">
+    <span>
+    El nombre del archivo dice <ColorSwatch option={conflict.nameColor} /> {parseColorOption(conflict.nameColor).name}, pero
+    la foto parece <ColorSwatch option={conflict.paletteColor} /> {parseColorOption(conflict.paletteColor).name}. Elegí el color a mano.
+    </span>
+  </p>
 );
 
 const AnalysisNote = ({ analysis, hasSuggestion, onRetry }: {
@@ -52,11 +65,21 @@ const AnalysisNote = ({ analysis, hasSuggestion, onRetry }: {
 };
 
 const PhotoColorRow = ({
-  url, position, colorOptions, assignedColors, assignable, analysis, suggestion,
+  url, position, colorOptions, assignedColors, fullColors, assignable, analysis, hint,
   onToggleColor, onMarkCommon, onApplySuggestion, onRetry,
 }: PhotoColorRowProps) => {
+  const chipRefs = useRef(new Map<string, HTMLButtonElement>());
   const isCommon = assignedColors.length === 0;
-  const visibleSuggestion = isCommon && assignable ? suggestion : null;
+  const visibleSuggestion = isCommon && assignable ? hint?.suggestion ?? null : null;
+  const conflict = isCommon && assignable ? hint?.conflict ?? null : null;
+  const suggestionBlocked = visibleSuggestion ? fullColors.has(visibleSuggestion.color) : false;
+
+  const applySuggestion = () => {
+    if (!visibleSuggestion) return;
+    onApplySuggestion();
+    // El bloque de la sugerencia desaparece: el foco pasa al chip del color recién asignado.
+    chipRefs.current.get(visibleSuggestion.color)?.focus();
+  };
 
   return (
     <li className="cia-row" aria-busy={analysis?.status === 'loading'}>
@@ -80,13 +103,19 @@ const PhotoColorRow = ({
           </button>
           {colorOptions.map((option) => {
             const active = assignedColors.includes(option);
+            const full = !active && fullColors.has(option);
             return (
               <button
                 key={option}
+                ref={(node) => {
+                  if (node) chipRefs.current.set(option, node);
+                  else chipRefs.current.delete(option);
+                }}
                 type="button"
                 className={`cia-chip${active ? ' is-active' : ''}`}
                 aria-pressed={active}
-                disabled={!assignable}
+                disabled={!assignable || full}
+                title={full ? `Este color ya tiene ${MAX_PHOTOS_PER_COLOR} fotos (máximo)` : undefined}
                 onClick={() => onToggleColor(option)}
               >
                 <ColorSwatch option={option} />
@@ -104,13 +133,20 @@ const PhotoColorRow = ({
           <div className="cia-suggestion">
             <span className="cia-suggestion__label">
               Sugerido: <ColorSwatch option={visibleSuggestion.color} /> {parseColorOption(visibleSuggestion.color).name}
+              <small className="cia-suggestion__source"> ({SOURCE_LABEL[visibleSuggestion.source]})</small>
             </span>
-            <button type="button" className="cia-btn cia-btn--small" onClick={onApplySuggestion}>
+            <button type="button" className="cia-btn cia-btn--small" onClick={applySuggestion} disabled={suggestionBlocked}>
               Aplicar
             </button>
+            {suggestionBlocked && (
+              <p className="cia-note cia-note--warn">
+                {parseColorOption(visibleSuggestion.color).name} ya tiene {MAX_PHOTOS_PER_COLOR} fotos (máximo). Quitale una o dejá esta como común.
+              </p>
+            )}
           </div>
         )}
-        {isCommon && assignable && analysis && (
+        {conflict && <ConflictNote conflict={conflict} />}
+        {isCommon && assignable && analysis && !conflict && (
           <AnalysisNote analysis={analysis} hasSuggestion={Boolean(visibleSuggestion)} onRetry={onRetry} />
         )}
       </div>

@@ -131,7 +131,8 @@ const baseImages = (product: GalleryProduct): string[] => {
 
 /**
  * Galería para un color. Sin color, sin fotos asignadas a él o sin mapa → todas las `images`.
- * Con fotos asignadas → las de ese color más las comunes, en el orden de `images`.
+ * Con fotos asignadas → primero las de ese color y después las comunes, cada grupo en el orden
+ * de `images`: así la foto principal (y la del carrito) siempre muestra el color elegido.
  */
 export const getGalleryImages = (product: GalleryProduct, selectedColor?: string | null): string[] => {
   const all = baseImages(product);
@@ -147,7 +148,7 @@ export const getGalleryImages = (product: GalleryProduct, selectedColor?: string
   const assignedToAny = new Set(
     Object.values(map).flatMap((urls) => cleanStrings(urls)).filter((url) => inGallery.has(url)),
   );
-  return all.filter((url) => own.has(url) || !assignedToAny.has(url));
+  return [...all.filter((url) => own.has(url)), ...all.filter((url) => !assignedToAny.has(url))];
 };
 
 /** Foto principal para el color elegido; `product.image` como respaldo. */

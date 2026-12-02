@@ -2574,7 +2574,7 @@ Estado de las pruebas: NADA se probó en navegador (Playwright estaba caído). S
 Pre-condiciones comunes: admin logueado; producto A con 2 colores (Rojo, Negro) y 4 fotos Cloudinary; producto B sin variante Color; producto C con color y sin ninguna asignación; usuario común con compras.
 
 ### Admin — asignación
-ID: TC-COLIMG-01 — Caso: producto sin colores elegidos. Tipo: edge. Pasos: abrir Variantes con Color vacío. Esperado: el bloque "Fotos por color" dice "Elegí primero los colores…", "Sugerir colores" deshabilitado, sin lista. Resultado: no probado.
+ID: TC-COLIMG-01 — Caso: producto sin colores elegidos. Tipo: edge. Pasos: abrir Variantes con Color vacío. Esperado: el bloque "Fotos por color" dice "Elegí primero los colores…", "Analizar colores de las fotos" deshabilitado, sin lista. Resultado: no probado.
 ID: TC-COLIMG-02 — Caso: producto sin fotos. Tipo: edge. Pasos: producto con colores y sin imágenes. Esperado: "Agregá fotos primero (pestaña Datos Básicos)…". Resultado: no probado.
 ID: TC-COLIMG-03 — Caso: asignar una foto a un color. Tipo: happy. Pasos: en la fila de la foto 1, tocar "Rojo". Esperado: queda marcada para Rojo; se puede marcar más de un color por foto. Resultado: no probado.
 ID: TC-COLIMG-04 — Caso: quitar la asignación (tocar de nuevo el color). Tipo: happy. Esperado: la foto deja de estar asignada a ese color. Resultado: no probado.
@@ -2589,18 +2589,18 @@ ID: TC-COLIMG-12 — Caso: un producto Activo sigue exigiendo color. Tipo: edge.
 ID: TC-COLIMG-13 — Caso: 409 `PRODUCT_CHANGED` al guardar. Tipo: failure. Esperado: se relee el producto y se pide confirmar de nuevo; las asignaciones del borrador se conservan y se podan contra los datos frescos. Resultado: no probado.
 
 ### Admin — sugerencia automática (Color Thief, bajo demanda)
-ID: TC-COLIMG-20 — Caso: "Sugerir colores" ok. Tipo: happy. Pasos: con colores y fotos Cloudinary, tocar el botón. Esperado: banner "Analizando N de M fotos…", luego "Hay sugerencias para X de M fotos…"; nada se asigna solo; "Aplicar" por foto o "Aplicar todas (X)" asigna. Resultado: no probado.
+ID: TC-COLIMG-20 — Caso: "Analizar colores de las fotos" ok. Tipo: happy. Pasos: con colores y fotos Cloudinary, tocar el botón. Esperado: banner "Analizando N de M fotos…", luego "Hay sugerencias para X de M fotos…"; nada se asigna solo; "Aplicar" por foto o "Aplicar todas (X)" asigna. Resultado: no probado.
 ID: TC-COLIMG-21 — Caso: foto que ya tiene color asignado. Tipo: edge. Esperado: no recibe sugerencia (no pisa lo manual). Resultado: no probado.
 ID: TC-COLIMG-22 — Caso: error de análisis (imagen que no carga, timeout 10 s, sin CORS). Tipo: failure. Esperado: la fila muestra el error con "Reintentar"; si fallan todas, "No pudimos analizar las fotos. Asignalas a mano."; el guardado no se bloquea. Resultado: no probado.
 ID: TC-COLIMG-23 — Caso: foto no analizable (URL externa no Cloudinary, http:). Tipo: edge. Esperado: estado "unanalyzable", se asigna a mano; no se hace ninguna request a hosts externos. Resultado: no probado.
 ID: TC-COLIMG-24 — Caso: cancelar el análisis, cerrar el modal o cambiar de pestaña durante el análisis. Tipo: concurrencia. Esperado: se cancela, sin errores de consola ni estados colgados en "loading". Resultado: no probado.
-ID: TC-COLIMG-25 — Caso: doble click en "Sugerir colores" / reintentar mientras analiza. Tipo: concurrencia. Esperado: botón deshabilitado durante el progreso; un solo análisis. Resultado: no probado.
+ID: TC-COLIMG-25 — Caso: doble click en "Analizar colores de las fotos" / reintentar mientras analiza. Tipo: concurrencia. Esperado: botón deshabilitado durante el progreso; un solo análisis. Resultado: no probado.
 ID: TC-COLIMG-26 — Caso: sin sugerencia confiable (foto de varios colores o color declarado ajeno). Tipo: edge. Esperado: sin sugerencia (umbrales ΔE, 40 % y ventaja 1,5x); no se fuerza. Resultado: no probado.
-ID: TC-COLIMG-27 — Caso: el chunk `colorthief` es lazy. Tipo: perf. Esperado: no se descarga al abrir el admin ni la tienda, solo al tocar "Sugerir colores" (pestaña Network). Resultado: no probado.
+ID: TC-COLIMG-27 — Caso: el chunk `colorthief` es lazy. Tipo: perf. Esperado: no se descarga al abrir el admin ni la tienda, solo al tocar "Analizar colores de las fotos" (pestaña Network). Resultado: no probado.
 
 ### Detalle del producto
 ID: TC-COLIMG-30 — Caso: producto sin mapa de fotos por color. Tipo: happy. Esperado: la galería muestra todas las fotos como antes, sin cambios al elegir color. Resultado: no probado.
-ID: TC-COLIMG-31 — Caso: color con fotos asignadas. Tipo: happy. Esperado: al elegir Rojo se ven sus fotos más las comunes, en el orden de `images`; el índice vuelve a la primera; fundido suave. Resultado: no probado.
+ID: TC-COLIMG-31 — Caso: color con fotos asignadas. Tipo: happy. Esperado: al elegir Rojo se ven primero sus fotos y después las comunes (cada grupo en el orden de `images`), aunque una común esté antes en la lista; el índice vuelve a la primera; fundido suave. Resultado: orden ok 2026-12-01 (unit `getGalleryImages`, 7/7; cambio de criterio: antes respetaba el orden de `images` y una común podía quedar primera).
 ID: TC-COLIMG-32 — Caso: color sin fotos asignadas (otros sí tienen). Tipo: edge. Esperado: se muestran todas las fotos. Resultado: no probado.
 ID: TC-COLIMG-33 — Caso: cambio rápido de color (clics alternados). Tipo: concurrencia. Esperado: queda la foto del último color elegido, sin parpadeo ni imagen de un color anterior; el loader global no reaparece (solo la primera carga). Resultado: no probado.
 ID: TC-COLIMG-34 — Caso: índice de miniaturas y flechas al cambiar de color con menos fotos. Tipo: edge. Esperado: el índice se acota; flechas anterior/siguiente dan la vuelta; sin flechas si hay una sola foto. Resultado: no probado.
@@ -2654,16 +2654,42 @@ ID: TC-COLIMG-93 — Caso: suite del backend. Tipo: unit. Esperado: verde. Resul
 ID: TC-COLIMG-94 — Caso: foto no-Cloudinary no asignable a un color. Tipo: edge/failure. Pre-condición: producto con color y una foto pegada por URL externa (ej. https://ejemplo.com/a.jpg). Pasos: 1. Pestaña Variantes > Fotos por color. 2. Mirar la fila de esa foto. 3. Guardar el producto. Esperado: chips de color deshabilitados con el texto "Solo las fotos subidas a Cloudinary pueden asociarse a un color; esta quedará como común"; el guardado no manda esa URL en `imagesByOption` y no da 400. Resultado: no probado.
 ID: TC-COLIMG-95 — Caso: el backend rechaza `imagesByOption` (400). Tipo: failure. Esperado: en la vista previa aparece "No pudimos guardar las fotos por color. Revisá que las fotos asignadas a un color estén subidas a Cloudinary y que el color siga existiendo." (no el código crudo). Resultado: no probado.
 ID: TC-COLIMG-96 — Caso: vaciar el campo URL de una foto con colores asignados y pegar otra. Tipo: edge. Esperado: la foto nueva conserva los colores de la anterior; si el campo queda vacío al guardar, esa foto se descarta y sus asignaciones se podan. Resultado: no probado.
-ID: TC-COLIMG-97 — Caso: "Sugerir colores" con varias fotos y "Reintentar" en una que falló. Tipo: concurrencia. Esperado: el reintento no corta el lote; ninguna foto queda en "Analizando…" para siempre; "Cancelar" deja las fotos sin spinner. Resultado: no probado.
+ID: TC-COLIMG-97 — Caso: "Analizar colores de las fotos" con varias fotos y "Reintentar" en una que falló. Tipo: concurrencia. Esperado: el reintento no corta el lote; ninguna foto queda en "Analizando…" para siempre; "Cancelar" deja las fotos sin spinner. Resultado: no probado.
 ID: TC-COLIMG-98 — Caso: Mis compras con producto cuya foto ya no existe en Cloudinary. Tipo: failure. Esperado: se ve la imagen de respaldo, sin parpadeo ni pedidos repetidos en la pestaña Red. Resultado: no probado.
 ID: TC-COLIMG-99 — Caso: foto asignada solo a un color que se quitó de la variante. Tipo: edge. Esperado: la fila muestra "Común para todos" activo (sin chips colgados). Resultado: no probado.
+
+#### Sugerencia por nombre de archivo (2026-12-01)
+Nota: "arnés" = componente real montado aparte con Vite y URLs Cloudinary ficticias; "unit" = tests de `colorNameMatch`, `photoSuggestion` e `imagesByColor` (27/27 ok, script temporal). Sin backend local (DB_PASSWORD rechazada), el guardado real queda no probado.
+
+ID: TC-COLIMG-100 — Caso: sugerencia al abrir la pestaña. Tipo: happy. Pre-condición: colores Negro, Blanco, Gris Oscuro, Rojo; fotos `remera-negra`, `buzo-gris-oscuro`. Pasos: 1. Abrir Variantes. Esperado: sin tocar nada aparece "Sugerido: Negro (por el nombre del archivo)" y "Sugerido: Gris Oscuro…"; banner "Hay sugerencias para 2 de N fotos"; nada asignado todavía. Resultado: ok 2026-12-01 (arnés).
+ID: TC-COLIMG-101 — Caso: "Aplicar todas" con sugerencias por nombre. Tipo: happy. Esperado: se asignan; el resumen pasa a "Negro: 1 foto propia". Resultado: ok 2026-12-01 (arnés).
+ID: TC-COLIMG-102 — Caso: foto con color ya guardado. Tipo: edge. Esperado: sin sugerencia; lo guardado manda. Resultado: ok 2026-12-01 (arnés).
+ID: TC-COLIMG-103 — Caso: corregir una asociación aplicada. Tipo: edge. Pasos: 1. Aplicar sugerencia. 2. Tocar "Común para todos" en esa foto. Esperado: se quita el color; la sugerencia no reaparece ni entra en "Aplicar todas" mientras el modal siga abierto. Resultado: ok 2026-12-01 (arnés).
+ID: TC-COLIMG-104 — Caso: nombre ambiguo (`negro-y-blanco`) o aleatorio (`a8f7kd92ks`). Tipo: edge. Esperado: sin sugerencia por nombre. Resultado: ok 2026-12-01 (arnés + unit).
+ID: TC-COLIMG-105 — Caso: variantes del nombre. Tipo: edge. Esperado: "negra/negros/negras" → Negro; "grises" → Gris; "gris-oscuro" → Gris Oscuro (no Gris); "marron" → Marrón; "black"/"navy" → Negro/Azul Marino; "grisaceo"/"rosado" → nada; carpeta `remera/negro/foto1` → Negro; el archivo le gana a la carpeta. Resultado: ok 2026-12-01 (unit).
+ID: TC-COLIMG-106 — Caso: nombre y píxeles se contradicen. Tipo: edge. Pre-condición: foto `remera-negra` que en realidad es blanca. Pasos: "Analizar colores de las fotos". Esperado: sin sugerencia; aviso "El nombre del archivo dice Negro, pero la foto parece Blanco. Elegí el color a mano." Resultado: ok 2026-12-01 (unit); visual con foto real no probado.
+ID: TC-COLIMG-107 — Caso: nombre y píxeles coinciden. Tipo: happy. Esperado: "Sugerido: Negro (nombre y colores de la foto coinciden)". Resultado: ok 2026-12-01 (unit); visual con foto real no probado.
+ID: TC-COLIMG-108 — Caso: solo píxeles (nombre sin color). Tipo: happy. Esperado: "(por los colores de la foto)". Resultado: ok 2026-12-01 (arnés, foto demo de Cloudinary).
+ID: TC-COLIMG-109 — Caso: bloque "Fotos por color" a 375 px. Tipo: a11y/responsive. Esperado: resumen y filas sin desbordar; chips de 44 px. Resultado: ok 2026-12-01 (arnés).
+ID: TC-COLIMG-110 — Caso: guardar asociaciones sugeridas y verlas en la tienda. Tipo: happy. Pasos: 1. Aplicar sugerencias. 2. Confirmar. 3. Abrir el detalle y cambiar de color varias veces. Esperado: cada color muestra sus fotos + comunes y arranca en la primera; un color sin fotos muestra todas; un producto sin asociaciones se ve como antes. Resultado: galería ok 2026-12-01 (unit + E2E del detalle con Supabase simulado, 1440 y 375: 3 colores + común, cambios rápidos, zoom, flechas, color sin fotos, un solo color, producto viejo, `?color=`, datos basura, foto 404, carrito); guardado real no probado (sin backend local).
+
+#### Ronda de pruebas con agentes (2026-12-01)
+Tres agentes: lógica (136 tests adversariales), admin (44 E2E Chromium 1440/375 con el componente y el `ProductModal` montados con mocks) y tienda (13 escenarios E2E). Tras los arreglos: 44/44 E2E admin ok, 18/18 tests de regresión ok.
+
+ID: TC-COLIMG-111 — Caso: color llamado "constructor", "__proto__", "toString", "Constructor|#123456". Tipo: security/edge. Esperado: el editor no se rompe; sin sugerencias falsas. Resultado: fail antes (se caía el modal entero) → ok 2026-12-01 tras el arreglo (E2E + unit).
+ID: TC-COLIMG-112 — Caso: 12 fotos "remera-negra-N" y "Aplicar todas". Tipo: failure/edge. Esperado: se asignan 10 a Negro; las otras 2 quedan con "Aplicar" deshabilitado y aviso "ya tiene 10 fotos (máximo)"; el banner lo informa; el guardado no da 400. Resultado: fail antes (asignaba 12 y el backend rechazaba) → ok 2026-12-01 (unit `planApplyAll`); visual no probado.
+ID: TC-COLIMG-113 — Caso: nombres codificados y combinados. Tipo: edge. Esperado: "remera%20roja" → Rojo; "marr%C3%B3n" → Marrón; "navy-blue"/"azul-navy" → Azul Marino; "negro-con-azul-marino" → sin sugerencia; colores repetidos ("Negro, Negro") no anulan la sugerencia. Resultado: ok 2026-12-01 (unit).
+ID: TC-COLIMG-114 — Caso: quitarle a mano a una foto su único color. Tipo: edge. Esperado: la foto vuelve a común y no se le vuelve a sugerir ese color mientras el modal siga abierto. Resultado: ok 2026-12-01 (E2E S4).
+ID: TC-COLIMG-116 — Caso: foto que no carga en el detalle. Tipo: failure. Pre-condición: una foto del producto da 404 en Cloudinary. Pasos: 1. Ir a esa foto con la miniatura. 2. Avanzar y volver con las flechas. Esperado: foto grande y miniatura muestran "Sin imagen" (no el ícono roto del navegador); la galería no queda cargando y sigue navegable. Resultado: ok 2026-12-01 (arnés con `ProductGallery` real, 1440 y 375).
+ID: TC-COLIMG-117 — Caso: foto común cargada antes de las del color. Tipo: edge. Pre-condición: `images` = [común, negra, roja]. Pasos: elegir Negro; agregar al carrito. Esperado: la foto principal y la del carrito son la negra; la común aparece después. Resultado: ok 2026-12-01 (unit `getGalleryImages`/`getImageForSelection`); visual en tienda no probado.
+ID: TC-COLIMG-115 — Caso: "Aplicar" con teclado. Tipo: a11y. Esperado: el foco pasa al chip del color aplicado; tras "Aplicar todas", al botón "Analizar colores de las fotos". Resultado: fail antes (foco en `<body>`) → ok 2026-12-01 (E2E: foco en "Negro").
 
 ### Matriz de cobertura — Fotos por color
 | Módulo | happy | edge | failure | security | a11y/responsive | concurrencia |
 |---|---|---|---|---|---|---|
 | Admin asignación | 03-06 | 01-02, 07-12 | 13 | - | - | - |
-| Admin sugerencia | 20 | 21, 23, 26 | 22 | - | - | 24, 25 |
-| Detalle | 30, 31, 35 | 32, 34, 37, 38, 43 | 41 | 36 | 39, 42 | 33 |
+| Admin sugerencia | 20, 100, 101, 107, 108 | 21, 23, 26, 102-106, 111-114 | 22, 112 | 111 | 109, 115 | 24, 25 |
+| Detalle | 30, 31, 35 | 32, 34, 37, 38, 43, 117 | 41, 116 | 36 | 39, 42 | 33 |
 | Catálogo | 50 | 51, 52 | - | - | - | - |
 | Carrito/checkout | 60, 64 | 61, 62 | - | - | - | 63 |
 | Historial | 70 | 71-73, 75 | 74 | - | - | 76 |

@@ -10,6 +10,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 - Panel → Carrusel: "Crear slide péndulo" con editor y vista previa en vivo (pares de pregunta/respuesta, logo, colores, tipografía, duración del balanceo, ángulo y amortiguación).
 - Dependencia `three` (chunk aparte, solo se descarga si hay un slide péndulo activo).
 - Slide péndulo: "Tiempo en pantalla" configurable por slide (5–120 s, solo afecta a ese slide); avisa si no alcanza para mostrar todos los pares.
+- Admin > Fotos por color: sugerencia automática por el nombre del archivo o la carpeta en Cloudinary ("remera-negra", "grises", "gris-oscuro", "black"), visible al abrir la pestaña sin analizar nada. Se combina con el análisis de colores: si coinciden lo indica, si se contradicen no sugiere y avisa. Nunca se aplica sola.
+- Admin > Fotos por color: resumen por color ("Negro: 2 fotos propias", "Rojo: sin fotos propias (muestra todas)").
 - Carrito compartido entre dispositivos para quien inició sesión (`useCartAccountSync`, `cartService`): se lee de la cuenta al entrar y al volver a la pestaña, y se guarda en cada cambio. Requiere el backend con `/api/cart`.
 - Splash de marca en la primera entrada de cada sesión (`BrandSplash`): "LIA" con animación 3D que vuela hasta el logo del navbar. En recargas y con "reducir movimiento" sigue la pantalla de carga anterior.
 - `public/og-image.jpg` (1200×630, logo LIA): las vistas previas en WhatsApp y redes ya muestran imagen; `og:image:width/height/alt` en `index.html`.
@@ -18,6 +20,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 - Página "No encontramos esta página" para URLs inexistentes (con `noindex` y accesos a Inicio y Productos). En el panel, una subruta inexistente vuelve a `/admin`.
 
 ### Changed
+- Detalle del producto: al elegir un color, la galería arranca por las fotos de ese color y después muestra las comunes (antes una foto común cargada primero quedaba como foto principal y como foto del carrito).
+- Admin > Fotos por color: el botón "Sugerir colores" ahora se llama "Analizar colores de las fotos"; marcar una foto "Común para todos" deja de proponerle un color mientras el modal está abierto.
 - Slide péndulo: la ficha siempre llega a destapar entera la pregunta y la respuesta (antes, con la amortiguación, muchos balanceos quedaban cortos y el texto no se leía completo).
 - Al cerrar sesión, el carrito de la cuenta se quita del navegador (queda guardado en la cuenta y vuelve al iniciar sesión). El carrito de quien nunca inició sesión no cambia.
 - Splash de marca con los colores del logo (blanco sobre negro).
@@ -25,6 +29,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 - Panel: todas las tablas paginan de a 20 (antes Ventas, Stock, Despachos y Arrepentimientos de a 50 y Productos y Usuarios de a 5).
 
 ### Fixed
+- Detalle del producto: una foto que no carga (borrada en Cloudinary o link mal) se muestra como "Sin imagen", en la foto grande y en la miniatura, en lugar del ícono de imagen rota.
+- Admin > Fotos por color: un color llamado "constructor" o "__proto__" ya no rompe el editor de productos (se perdía lo cargado).
+- Admin > Fotos por color: "Aplicar todas", "Aplicar" y los chips respetan el máximo de 10 fotos por color que acepta el servidor; antes el guardado fallaba con error.
+- Admin > Fotos por color: después de "Aplicar" el foco pasa al chip del color asignado (antes se perdía al principio de la página).
+- Admin > Fotos por color: la sugerencia por nombre reconoce nombres codificados ("remera%20roja", "marr%C3%B3n"), "navy-blue" → Azul Marino, ignora colores repetidos y ya no elige uno al azar cuando el nombre menciona dos colores distintos.
 - Detalle de producto: la descripción y las características usan como máximo peso 500 aunque en "Temas / Tipografía" se elija Semi Bold o Bold (antes quedaban enteras en negrita, poco legibles). El resto del sitio sigue usando el peso elegido.
 - Una URL inexistente dejaba la pantalla de carga inicial colgada para siempre (ninguna ruta completaba la tarea `route`).
 - Detalle de producto (mobile): con muchas miniaturas, la galería y el panel de compra se ensanchaban más que la pantalla y se cortaban el título, la flecha derecha y los puntos (columnas `minmax(0, 1fr)`).

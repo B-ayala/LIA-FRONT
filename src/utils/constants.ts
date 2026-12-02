@@ -66,5 +66,6 @@ export const parseColorOption = (colorStr: string): { name: string; hex: string 
     if (pipeIdx !== -1) {
         return { name: colorStr.slice(0, pipeIdx), hex: colorStr.slice(pipeIdx + 1) };
     }
-    return { name: colorStr, hex: COLOR_MAP[colorStr] ?? COLOR_FALLBACK };
+    // hasOwn: un color llamado "constructor" no debe leer el prototipo del mapa.
+    return { name: colorStr, hex: Object.hasOwn(COLOR_MAP, colorStr) ? COLOR_MAP[colorStr] : COLOR_FALLBACK };
 };

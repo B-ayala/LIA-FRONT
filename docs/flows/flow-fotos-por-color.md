@@ -17,14 +17,15 @@ Que cada color de un producto muestre sus propias fotos (detalle, carrito e hist
 ## Reglas
 - Color sin fotos asignadas, o producto sin asignación = se muestran todas las fotos.
 - Foto "común" = no asignada a ningún color; se ve con cualquier color.
-- Con fotos asignadas, la galería de un color = sus fotos + las comunes, en el orden de `images[]`.
+- Con fotos asignadas, la galería de un color = primero sus fotos y después las comunes, cada grupo en el orden de `images[]`. La primera foto del color es la principal y la que se guarda en el carrito.
+- Una foto que no carga (404) se muestra como "Sin imagen" en la foto grande y en la miniatura; la galería sigue navegable.
 - La sugerencia nunca se aplica sola.
 
 ## Pasos principales (happy path)
 Admin:
 1. En Productos > Variantes, elegir los colores y cargar las fotos (Datos Básicos).
 2. En "Fotos por color", tocar el color de cada foto (varios colores por foto) o "Foto común".
-3. Opcional: "Sugerir colores" analiza las fotos (de a 2, solo Cloudinary) y propone un color por foto; el admin aplica una a una o "Aplicar todas".
+3. Al abrir la pestaña, las fotos comunes ya muestran una sugerencia si el nombre del archivo (o su carpeta en Cloudinary) nombra un único color del producto: "negra", "grises", "gris-oscuro", "black", "navy"… (`utils/colorNameMatch.ts`, sin red). Opcional: "Analizar colores de las fotos" (de a 2, solo Cloudinary) suma la pista de los píxeles. Si nombre y píxeles coinciden, la sugerencia lo indica; si se contradicen, no se sugiere nada y se avisa. El admin aplica una a una o "Aplicar todas". Nada se aplica solo.
 4. Vista previa > Confirmar: el front poda las asignaciones (colores y fotos que ya no existen) y envía `variants[].imagesByOption`.
 5. El backend valida, normaliza y guarda dentro de `variants` (sin columna nueva).
 
@@ -38,6 +39,9 @@ Cliente:
 ## Caminos alternativos
 - Quitar un color con fotos asignadas: diálogo "Quitar color"; al confirmar se descartan esas asignaciones (las fotos quedan) y se podan también `colorsByOption` de los talles.
 - Editar a mano la URL de una foto: la asignación sigue a la URL nueva (remapUrl).
+- Foto que ya tiene color guardado: no recibe sugerencias (lo guardado manda). Foto que el admin marca "Común para todos": deja de recibir sugerencias mientras el modal sigue abierto.
+- Nombre ambiguo ("negro-y-blanco", "negro-con-azul-marino") o sin color reconocible (nombre aleatorio de Cloudinary): sin sugerencia por nombre. Si un color contiene al otro gana el más específico ("gris-oscuro" → Gris Oscuro, "navy-blue" → Azul Marino).
+- Color con 10 fotos (máximo del backend): sus chips y su "Aplicar" quedan deshabilitados con aviso; "Aplicar todas" aplica solo las que entran y el banner dice cuántas quedaron afuera.
 - Eliminar una foto: se poda su asignación al guardar.
 - `?color=` inexistente, vacío o repetido: se ignora y se muestran todas las fotos.
 - Carrito viejo del localStorage sin mapa: foto de siempre; `mergeFreshProduct` trae `images` y `variants` vigentes.
@@ -61,11 +65,12 @@ sequenceDiagram
   participant API as Backend
   participant DB as Supabase (productos.variants)
   A->>M: Asigna fotos a colores / "Foto común"
-  opt Sugerir colores
-    A->>M: Tocar "Sugerir colores"
+  M-->>A: Sugerencias por nombre de archivo/carpeta (al instante)
+  opt Analizar colores de las fotos
+    A->>M: Tocar "Analizar colores de las fotos"
     M->>CT: Analiza fotos Cloudinary (de a 2)
     CT-->>M: Paleta por foto
-    M-->>A: Sugerencias (no se aplican solas)
+    M-->>A: Sugerencias nombre + píxeles; si se contradicen, ninguna (no se aplican solas)
   end
   A->>M: Confirmar
   M->>M: Poda colores y fotos inexistentes
@@ -87,7 +92,7 @@ flowchart TD
   V -- no --> N[Sin color: todas las fotos]
   S --> G{El color tiene fotos asignadas?}
   N --> ALL[Galería: todas las fotos]
-  G -- sí --> OWN[Fotos del color + comunes]
+  G -- sí --> OWN[Fotos del color primero + comunes]
   G -- no --> ALL
   OWN --> CH[Cambiar de color: índice 0 y fundido]
   ALL --> CH

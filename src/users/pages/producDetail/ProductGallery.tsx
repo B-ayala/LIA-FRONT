@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { PRODUCT_IMAGE_PLACEHOLDER } from '../../../utils/cloudinary';
 import { useInitialLoadTask } from '../../../components/common/InitialLoad/InitialLoadProvider';
 import { getGalleryImageAttrs, getThumbnailUrl } from './galleryImage';
 import './ProductGallery.css';
@@ -24,6 +25,10 @@ const ProductGallery = ({ productName, images, currentIndex, onSelect, onPreviou
   // Última foto ya cargada: se mantiene a la vista hasta que la nueva termine de cargar y funda encima.
   const [shown, setShown] = useState('');
   const [arrived, setArrived] = useState('');
+  // Fotos que no cargaron (borradas en Cloudinary, link mal): se muestran como "Sin imagen".
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const markFailed = (url: string) =>
+    setFailed((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
   const baseUrl = shown || current;
   const isSwapping = current !== '' && baseUrl !== current;
   const isFirstLoading = current !== '' && shown === '';
@@ -43,7 +48,12 @@ const ProductGallery = ({ productName, images, currentIndex, onSelect, onPreviou
     else setArrived(current);
   };
 
-  const attrs = (url: string) => ({ ...getGalleryImageAttrs(url), alt: productName, width: 600, height: 800 });
+  const attrs = (url: string) => ({
+    ...(failed.has(url) ? { src: PRODUCT_IMAGE_PLACEHOLDER } : getGalleryImageAttrs(url)),
+    alt: productName,
+    width: 600,
+    height: 800,
+  });
   const isLoading = isFirstLoading || (isSwapping && arrived !== current);
   const multiple = images.length > 1;
 
@@ -57,7 +67,10 @@ const ProductGallery = ({ productName, images, currentIndex, onSelect, onPreviou
             className="gallery__image"
             onClick={onZoom}
             onLoad={() => { if (!shown) commit(baseUrl); }}
-            onError={() => { if (!shown) commit(baseUrl); }}
+            onError={() => {
+              markFailed(baseUrl);
+              if (!shown) commit(baseUrl);
+            }}
           />
         )}
         {isSwapping && (
@@ -67,7 +80,10 @@ const ProductGallery = ({ productName, images, currentIndex, onSelect, onPreviou
             className={`gallery__image gallery__image--incoming${arrived === current ? ' gallery__image--arrived' : ''}`}
             onClick={onZoom}
             onLoad={handleIncomingLoad}
-            onError={() => commit(current)}
+            onError={() => {
+              markFailed(current);
+              commit(current);
+            }}
             onAnimationEnd={() => commit(current)}
           />
         )}
@@ -93,7 +109,15 @@ const ProductGallery = ({ productName, images, currentIndex, onSelect, onPreviou
                 aria-label={`Ver foto ${index + 1} de ${images.length}`}
                 aria-current={index === currentIndex}
               >
-                <img src={getThumbnailUrl(url)} alt="" width={80} height={107} loading="lazy" decoding="async" />
+                <img
+                  src={failed.has(url) ? PRODUCT_IMAGE_PLACEHOLDER : getThumbnailUrl(url)}
+                  alt=""
+                  width={80}
+                  height={107}
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => markFailed(url)}
+                />
               </button>
             ))}
           </div>

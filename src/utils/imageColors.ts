@@ -41,7 +41,7 @@ export const MIN_LEAD_RATIO = 1.5;
 export const isAnalyzableUrl = (url: string): boolean => {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' && parsed.hostname === ANALYSIS_HOST;
+    return parsed.protocol === 'https:' && parsed.hostname === ANALYSIS_HOST && !parsed.port;
   } catch {
     return false;
   }
