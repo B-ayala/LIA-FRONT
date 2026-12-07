@@ -117,13 +117,25 @@ export const isVariantOptionAvailable = (variant: Variant, option: string): bool
   return optionStock === undefined || optionStock > 0;
 };
 
-export const getProductStockLimit = (product: Product): number => {
-  if (typeof product.stock !== 'number' || !Number.isFinite(product.stock)) {
-    return Number.POSITIVE_INFINITY;
-  }
+/**
+ * Tope de unidades de un mismo producto por compra: mismo valor que `MAX_QUANTITY_PER_LINE`
+ * del backend (utils/checkoutRules.js). Si se cambia allá, cambiarlo acá.
+ */
+export const MAX_QUANTITY_PER_LINE = 20;
 
-  return Math.max(0, product.stock);
+/**
+ * Unidades de un producto que entran en una línea del carrito: el stock, con el tope por compra.
+ * Un stock ausente (NULL en la base) es "sin stock", igual que en el checkout del backend:
+ * antes se trataba como infinito y la compra fallaba recién al confirmar.
+ */
+export const getProductStockLimit = (product: Product): number => {
+  if (typeof product.stock !== 'number' || !Number.isFinite(product.stock)) return 0;
+  return Math.min(Math.max(0, product.stock), MAX_QUANTITY_PER_LINE);
 };
+
+/** true si lo que frena agregar más unidades es el tope por compra y no el stock. */
+export const isLineCapReached = (product: Product, quantityInCart: number): boolean =>
+  typeof product.stock === 'number' && product.stock > MAX_QUANTITY_PER_LINE && quantityInCart >= MAX_QUANTITY_PER_LINE;
 
 export const getSizeVariant = (product: Product): Variant | undefined =>
   sanitizeProductVariants(product.variants)?.find((variant) => isSizeVariant(variant.name));
@@ -171,7 +183,7 @@ export const getSelectionStockLimit = (product: Product, selectedVariants: Selec
     return getProductStockLimit(product);
   }
 
-  return Math.max(0, sizeVariant.stockByOption?.[selectedSize] ?? 0);
+  return Math.min(Math.max(0, sizeVariant.stockByOption?.[selectedSize] ?? 0), MAX_QUANTITY_PER_LINE);
 };
 
 export const getAvailableQuantityForSelection = (

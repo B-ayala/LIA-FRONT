@@ -20,6 +20,10 @@ import PaidPurchaseNotice from './components/PaidPurchaseNotice';
 import { useCheckoutItems } from './hooks/useCheckoutItems';
 import { useCheckoutFlow } from './hooks/useCheckoutFlow';
 import { useReleaseAbandonedMpPayment, type AbandonedMpRelease } from './hooks/useReleaseAbandonedMpPayment';
+import { useTermsReacceptance } from './hooks/useTermsReacceptance';
+import { TERMS_NEEDED_MESSAGE } from './hooks/useCheckoutFlow';
+import TermsReacceptModal from './components/TermsReacceptModal';
+import CheckoutNotice from './components/CheckoutNotice';
 import './Checkout.css';
 
 const STEP_ANNOUNCEMENT = {
@@ -35,7 +39,8 @@ interface CheckoutFlowProps {
 }
 
 const CheckoutFlow = ({ user, items, isDirectPurchase, release }: CheckoutFlowProps) => {
-  const flow = useCheckoutFlow(user, items, isDirectPurchase, release.status);
+  const terms = useTermsReacceptance();
+  const flow = useCheckoutFlow(user, items, isDirectPurchase, release.status, terms.status);
   const { stepper, pay, nudge, freshness } = flow;
   const stockErrorProductId = pay.stockError?.productId;
   const issueIds = useMemo(() => {
@@ -49,6 +54,14 @@ const CheckoutFlow = ({ user, items, isDirectPurchase, release }: CheckoutFlowPr
       <h1 className="sr-only">Finalizar compra</h1>
       <div className="checkout-notices">
         <ReleaseNotice release={release} />
+        {terms.status === 'needed' && !terms.open && (
+          <CheckoutNotice
+            tone="warning"
+            actions={<button type="button" className="checkout-notice__action" onClick={terms.reopen}>Revisar y aceptar</button>}
+          >
+            <p>{TERMS_NEEDED_MESSAGE}</p>
+          </CheckoutNotice>
+        )}
         <FreshnessNotice freshness={freshness} />
         <CheckoutItemIssues flow={flow} />
       </div>
@@ -70,6 +83,7 @@ const CheckoutFlow = ({ user, items, isDirectPurchase, release }: CheckoutFlowPr
         onConfirm={pay.confirmMpRedirect}
         onClose={pay.closeMpNotice}
       />
+      <TermsReacceptModal terms={terms} />
       <PurchaseNudgeModal
         isOpen={nudge.nudgeOpen}
         busy={nudge.nudgeBusy}

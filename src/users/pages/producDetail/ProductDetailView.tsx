@@ -19,6 +19,9 @@ import {
   isSizeVariant,
   sanitizeSelectedVariants,
   getSelectionStockLimit,
+  getProductStockLimit,
+  isLineCapReached,
+  MAX_QUANTITY_PER_LINE,
 } from '../../../utils/productVariants';
 import { useShippingInfo } from '../../../hooks/useShippingInfo';
 import ProductGallery from './ProductGallery';
@@ -81,10 +84,11 @@ const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps)
   // En la vista previa el carrito real del admin no debe condicionar lo que se muestra.
   const currentCartItem = preview ? undefined : cartItems.find((item) => item.product.id === product.id);
   const selectionStockLimit = getSelectionStockLimit(product, selectedVariants);
-  const remainingCartCapacity = getAvailableQuantityForSelection(
-    product,
-    selectedVariants,
-    currentCartItem?.unitVariants ?? [],
+  const quantityInCart = currentCartItem?.quantity ?? 0;
+  // Lo que queda del talle/color elegido, sin pasar el total por producto (stock y tope por compra).
+  const remainingCartCapacity = Math.min(
+    getAvailableQuantityForSelection(product, selectedVariants, currentCartItem?.unitVariants ?? []),
+    Math.max(0, getProductStockLimit(product) - quantityInCart),
   );
   const quantityStockLimit = Number.isFinite(selectionStockLimit) ? selectionStockLimit : stock;
   // Derivada (no un effect): si el stock del talle/color elegido baja, la cantidad
@@ -165,7 +169,9 @@ const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps)
     setMissingVariants([]);
 
     if (remainingCartCapacity <= 0) {
-      setVariantError('Ya agregaste al carrito todas las unidades disponibles de este producto.');
+      setVariantError(isLineCapReached(product, quantityInCart)
+        ? `Podés llevar hasta ${MAX_QUANTITY_PER_LINE} unidades de un mismo producto por compra.`
+        : 'Ya agregaste al carrito todas las unidades disponibles de este producto.');
       return;
     }
 
@@ -283,7 +289,7 @@ const ProductDetailView = ({ product, preview = false }: ProductDetailViewProps)
               )}
               {!hasValidPrice && (
                 <p className="pricing__warning">
-                  Este producto no esta disponible para compra porque todavia no tiene un precio asignado.
+                  Este producto no está disponible para compra porque todavía no tiene un precio asignado.
                 </p>
               )}
               {product.freeShipping && (

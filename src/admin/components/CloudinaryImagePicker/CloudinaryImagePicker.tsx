@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useId } from 'react';
 import {
   X, Home, Folder, FolderOpen, ChevronRight,
 } from 'lucide-react';
@@ -12,6 +12,7 @@ import {
 import LiaLoader from '../../../components/common/LiaLoader/LiaLoader';
 import './CloudinaryImagePicker.css';
 import { buildCloudinaryUrl } from '../../../utils/cloudinary';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 
 // Miniatura de grilla: la imagen original pesa mucho más de lo que se ve.
 const GRID_THUMB = { width: 400, crop: 'limit' } as const;
@@ -110,15 +111,26 @@ const CloudinaryImagePicker = ({ open, onClose, onSelect, single = false }: Clou
 
 
   const breadcrumb = currentFolder.split('/').filter(Boolean);
+  const titleId = useId();
+  const { dialogRef, onKeyDown } = useDialogA11y({ open, onClose });
 
   if (!open) return null;
 
   return (
     <div className="cip-overlay" onClick={onClose}>
-      <div className="cip-panel" onClick={e => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="cip-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={e => e.stopPropagation()}
+        onKeyDown={onKeyDown}
+      >
         {/* Header */}
         <div className="cip-header">
-          <h3 className="cip-title">Seleccionar imágenes</h3>
+          <h3 id={titleId} className="cip-title">Seleccionar imágenes</h3>
           <button
             className="cip-close"
             onClick={onClose}
@@ -238,15 +250,17 @@ const CloudinaryImagePicker = ({ open, onClose, onSelect, single = false }: Clou
                   {images.map(img => {
                     const isSelected = selected.has(img.secure_url);
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={img.public_id}
                         className={`cip-thumb ${isSelected ? 'selected' : ''}`}
                         onClick={() => toggleSelect(img.secure_url)}
                         title={img.public_id}
+                        aria-pressed={isSelected}
                       >
                         <img src={buildCloudinaryUrl(img.secure_url, GRID_THUMB)} alt={img.public_id} loading="lazy" decoding="async" />
-                        {isSelected && <div className="cip-check">✓</div>}
-                      </div>
+                        {isSelected && <span className="cip-check" aria-hidden="true">✓</span>}
+                      </button>
                     );
                   })}
                 </div>

@@ -30,6 +30,8 @@ test.describe('Cards del catálogo como enlaces', () => {
     const popupPromise = context.waitForEvent('page');
     await cards(page).first().getByRole('link', { name: /^Leer más sobre / }).click({ modifiers: ['ControlOrMeta'] });
     const popup = await popupPromise;
+    // La pestaña nace en about:blank: se espera a que reciba la navegación.
+    await popup.waitForURL((url) => PRODUCT_PATH.test(url.pathname));
 
     expect(new URL(popup.url()).pathname).toMatch(PRODUCT_PATH);
     expect(new URL(page.url()).pathname).toBe('/products');

@@ -39,13 +39,15 @@ const FilterDropdown = ({ label, count, children }: FilterDropdownProps) => {
         data-active={count > 0}
         aria-expanded={open}
         aria-controls={panelId}
+        aria-label={count > 0 ? `${label}, ${count} ${count === 1 ? 'seleccionado' : 'seleccionados'}` : label}
         onClick={() => setOpen((current) => !current)}
       >
         {label}
         {count > 0 && <span key={count} className="catalog-dropdown__count">{count}</span>}
         <FiChevronDown className="catalog-dropdown__chevron" aria-hidden="true" />
       </button>
-      <div id={panelId} className="catalog-dropdown__panel" data-open={open} role="group" aria-label={label}>
+      {/* Sin rol propio: el panel ya contiene el grupo con nombre ("Talle" / "Color"); dos anidados se anunciarían dos veces. */}
+      <div id={panelId} className="catalog-dropdown__panel" data-open={open}>
         {children}
       </div>
     </div>

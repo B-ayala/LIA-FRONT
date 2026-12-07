@@ -58,7 +58,7 @@ const AdminLayout = () => {
                 toggleSidebar={toggleSidebar}
             />
             <div className={`admin-main-wrapper ${sidebarOpen ? 'sidebar-open' : ''}`}>
-                <AdminHeader toggleSidebar={toggleSidebar} />
+                <AdminHeader toggleSidebar={toggleSidebar} sidebarOpen={sidebarOpen} />
                 <div style={{ position: 'relative', flex: 1, overflow: 'hidden' }}>
                     <main className="admin-main-content">
                         <Outlet />

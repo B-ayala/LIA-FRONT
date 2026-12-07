@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { installCatalogMock, REMERA_COUNT } from './helpers/catalogMock';
 import {
-  cards, DESKTOP, errorState, PAGE_SIZE, productNames, settledRequestCount, waitForCards, WITHTIMEOUT_MS,
+  cards, DESKTOP, errorState, INITIAL_ATTEMPTS, PAGE_SIZE, productNames, settledRequestCount, waitForCards, WITHTIMEOUT_MS,
 } from './helpers/catalogUi';
 
 // Fallos del endpoint simulado (TC-CATF-13, 14, 15, 29). Requiere Vite en http://localhost:5173.
@@ -11,14 +11,23 @@ const RETRY = 'Reintentar';
 test.describe('errores de carga', () => {
   test.use({ viewport: DESKTOP });
 
-  test('500: mensaje genérico, sin reintento automático y "Reintentar" recupera', async ({ page }) => {
+  test('500: la primera carga reintenta sola 3 veces, después mensaje genérico y "Reintentar" recupera', async ({ page }) => {
+    const mock = await installCatalogMock(page);
+    mock.failWith('http500', { times: INITIAL_ATTEMPTS });
+    await page.goto('/products?category=Remeras');
+    await expect(errorState(page)).toBeVisible();
+    expect(await settledRequestCount(page, () => mock.requests.length)).toBe(INITIAL_ATTEMPTS);
+    await expect(page.getByLabel('Ordenar por')).toBeEnabled();
+    await page.getByRole('button', { name: RETRY }).click();
+    await waitForCards(page);
+    await expect(errorState(page)).toHaveCount(0);
+    expect(mock.requests).toHaveLength(INITIAL_ATTEMPTS + 1);
+  });
+
+  test('500 una sola vez (backend despertando): se recupera solo, sin mostrar el error', async ({ page }) => {
     const mock = await installCatalogMock(page);
     mock.failWith('http500', { times: 1 });
     await page.goto('/products?category=Remeras');
-    await expect(errorState(page)).toBeVisible();
-    expect(await settledRequestCount(page, () => mock.requests.length)).toBe(1);
-    await expect(page.getByLabel('Ordenar por')).toBeEnabled();
-    await page.getByRole('button', { name: RETRY }).click();
     await waitForCards(page);
     await expect(errorState(page)).toHaveCount(0);
     expect(mock.requests).toHaveLength(2);
@@ -52,13 +61,13 @@ test.describe('errores de carga', () => {
     mock.failWith('abort');
     await page.goto('/products?category=Remeras');
     await expect(errorState(page)).toBeVisible();
-    expect(await settledRequestCount(page, () => mock.requests.length)).toBe(1);
+    expect(await settledRequestCount(page, () => mock.requests.length)).toBe(INITIAL_ATTEMPTS);
     mock.clearFailure();
     await page.getByRole('button', { name: RETRY }).click();
     await waitForCards(page);
   });
 
-  test('timeout real: sin respuesta, el error aparece recién pasado el withTimeout', async ({ page }) => {
+  test('timeout real: una request colgada vence en el withTimeout y el reintento automático carga sin mostrar error', async ({ page }) => {
     test.setTimeout(40_000);
     const mock = await installCatalogMock(page);
     mock.failWith('hang', { times: 1 });
@@ -66,12 +75,11 @@ test.describe('errores de carga', () => {
     await page.goto('/products?category=Remeras');
     await expect(page.locator('.product-grid[aria-busy="true"]')).toBeVisible();
     await page.waitForTimeout(WITHTIMEOUT_MS - 3000);
-    await expect(errorState(page)).toHaveCount(0);
-    await expect(errorState(page)).toBeVisible({ timeout: 8000 });
-    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(WITHTIMEOUT_MS - 500);
-    expect(mock.requests).toHaveLength(1);
-    await page.getByRole('button', { name: RETRY }).click();
+    await expect(cards(page)).toHaveCount(0);
     await waitForCards(page);
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(WITHTIMEOUT_MS - 500);
+    await expect(errorState(page)).toHaveCount(0);
+    expect(mock.requests).toHaveLength(2);
   });
 
   test('error en "Ver más": conserva los productos cargados y ofrece reintentar', async ({ page }) => {
@@ -104,11 +112,11 @@ test.describe('errores de carga', () => {
 
   test('con la carga inicial fallida el orden sigue usable y al elegir otro se vuelve a pedir', async ({ page }) => {
     const mock = await installCatalogMock(page);
-    mock.failWith('http500', { times: 1 });
+    mock.failWith('http500', { times: INITIAL_ATTEMPTS });
     await page.goto('/products?category=Remeras');
     await expect(errorState(page)).toBeVisible();
     await page.getByLabel('Ordenar por').selectOption('price_asc');
     await waitForCards(page);
-    expect(mock.requests[1]).toContain('sort=price_asc');
+    expect(mock.requests[INITIAL_ATTEMPTS]).toContain('sort=price_asc');
   });
 });

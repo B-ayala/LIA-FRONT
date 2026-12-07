@@ -6,6 +6,7 @@
  */
 
 import { test, expect, type Page, type Route } from '@playwright/test';
+import { openAdminNavIfCollapsed } from './helpers/adminNav';
 
 const CURRENT_VERSION = '2026-10-28';
 const USER = { id: '22222222-2222-4222-8222-222222222222', name: 'Cliente Prueba', email: 'buyer@example.test', role: 'user' };
@@ -75,7 +76,7 @@ test.describe('Registro', () => {
     await page.locator('#registerTerms').check();
     await expect(page.getByText(TERMS_REQUIRED)).toBeHidden();
     await page.getByRole('button', { name: 'Registrarse' }).click();
-    await expect(page.getByText(/revisa tu correo/i)).toBeVisible();
+    await expect(page.getByText(/revisá tu correo/i)).toBeVisible();
 
     expect(signups).toHaveLength(1);
     expect(signups[0].data.terms_version).toBe(CURRENT_VERSION);
@@ -85,11 +86,15 @@ test.describe('Registro', () => {
 });
 
 test.describe('Pago', () => {
-  test('el checkout no pide ni muestra términos: se aceptan solo al crear la cuenta', async ({ page }) => {
-    let termsCalls = 0;
+  test('con los términos vigentes aceptados, el checkout no los pide ni los muestra', async ({ page }) => {
+    // N-004: el checkout solo consulta el estado (GET); con la versión vigente aceptada no envía ninguna aceptación.
+    let acceptCalls = 0;
     await mockSession(page, USER);
     await seedCart(page);
-    await page.route('**/api/terms/**', (route) => { termsCalls += 1; return fulfillJson(route, 200, {}); });
+    await page.route('**/api/terms/**', (route) => {
+      if (route.request().method() !== 'GET') acceptCalls += 1;
+      return fulfillJson(route, 200, { success: true, currentVersion: '2026-10-28', accepted: true });
+    });
     await page.route('**/api/orders/transfer', (route) => fulfillJson(route, 201, { success: true, order_ids: ['o1'], order_number: 5 }));
 
     await goToPaymentStep(page);
@@ -104,7 +109,8 @@ test.describe('Pago', () => {
     await expect(cta).toBeEnabled();
     await cta.click();
     await expect(page.getByText(/pedido/i).first()).toBeVisible();
-    expect(termsCalls).toBe(0);
+    expect(acceptCalls).toBe(0);
+    await expect(page.getByRole('dialog', { name: /términos/i })).toHaveCount(0);
   });
 });
 
@@ -170,6 +176,7 @@ test.describe('Admin: Términos y condiciones', () => {
   test('el ítem del menú lateral lleva a la pantalla', async ({ page }) => {
     await mockSession(page, ADMIN);
     await page.goto('/admin');
+    await openAdminNavIfCollapsed(page);
     await page.getByRole('link', { name: 'Términos y condiciones' }).click();
     await expect(page).toHaveURL(/\/admin\/terminos$/);
   });

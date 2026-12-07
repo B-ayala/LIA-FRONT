@@ -9,15 +9,21 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /**
+   * true mientras hay otro diálogo propio abierto encima, montado fuera de este (p. ej. el selector
+   * de Cloudinary): sin esto el trap de foco de MUI le saca el foco y no se puede usar con teclado.
+   */
+  disableEnforceFocus?: boolean;
 }
 
-const ModalContent = ({ isOpen, onClose, title, children }: ModalProps) => {
+const ModalContent = ({ isOpen, onClose, title, children, disableEnforceFocus = false }: ModalProps) => {
   const isMobile = useMediaQuery('(max-width:639px)');
 
   return (
     <Dialog
       open={isOpen}
       onClose={onClose}
+      disableEnforceFocus={disableEnforceFocus}
       fullScreen={isMobile}
       fullWidth
       maxWidth={false}

@@ -23,6 +23,8 @@ export interface WithdrawalPayload {
   /** Fecha de compra aproximada, YYYY-MM-DD. */
   purchaseDate?: string;
   purchaseAmount?: number;
+  /** Token de Turnstile: el backend lo exige cuando TURNSTILE_SECRET_KEY está cargada. */
+  captchaToken?: string;
 }
 
 export interface WithdrawalReceipt {

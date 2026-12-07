@@ -60,8 +60,6 @@ let orderNumberColumnAvailable = true;
 const salesColumns = (): string =>
   orderNumberColumnAvailable ? `${SALES_COLUMNS_BASE}, ${ORDER_NUMBER_COLUMN}` : SALES_COLUMNS_BASE;
 const LOW_STOCK_THRESHOLD = 5;
-// Tope de ids a pasar en .in() para no exceder el largo de URL de PostgREST.
-const STOCK_IDS_LIMIT = 500;
 const DEFAULT_SORT: SortConfig = { key: 'created_at', direction: 'desc' };
 /** Postgres "undefined_column": falta aplicar una migración (p. ej. `review_reason`). */
 export const MISSING_COLUMN_CODE = '42703';
@@ -117,48 +115,52 @@ export const applyPaymentStatusFilter = <Q extends FilterableQuery<Q>>(query: Q,
   return query.eq('payment_status', status);
 };
 
-// El stock vive en `productos`: se resuelven primero los ids y luego se filtra ventas con .in().
-const fetchProductIdsByStock = async (kind: 'out_of_stock' | 'low_stock'): Promise<number[]> => {
-  const base = supabase.from('productos').select('id').limit(STOCK_IDS_LIMIT);
-  const { data, error } = kind === 'out_of_stock'
-    ? await base.lte('stock', 0)
-    : await base.gt('stock', 0).lte('stock', LOW_STOCK_THRESHOLD);
-  if (error) throw error;
-  return (data ?? []).map((p) => p.id);
-};
+type StockKind = 'out_of_stock' | 'low_stock';
 
-const baseCountQuery = () => supabase.from('ventas').select('id', { count: 'exact', head: true });
+// El stock vive en `productos`: se filtra con un join interno por la FK ventas_product_id_fkey
+// (antes se pasaban hasta 500 ids en .in() y con más productos el filtro quedaba incompleto).
+const STOCK_JOIN = 'productos!inner(stock)';
 
-const countSales = async (build: (q: ReturnType<typeof baseCountQuery>) => ReturnType<typeof baseCountQuery>): Promise<number> => {
-  const { count, error } = await build(baseCountQuery());
+const applyStockFilter = <Q extends { lte: (column: string, value: number) => Q; gt: (column: string, value: number) => Q }>(
+  query: Q,
+  kind: StockKind,
+): Q => (kind === 'out_of_stock'
+  ? query.lte('productos.stock', 0)
+  : query.gt('productos.stock', 0).lte('productos.stock', LOW_STOCK_THRESHOLD));
+
+const baseCountQuery = (withStock = false) =>
+  supabase.from('ventas').select(withStock ? `id, ${STOCK_JOIN}` : 'id', { count: 'exact', head: true });
+
+const countSales = async (
+  build: (q: ReturnType<typeof baseCountQuery>) => ReturnType<typeof baseCountQuery>,
+  withStock = false,
+): Promise<number> => {
+  const { count, error } = await build(baseCountQuery(withStock));
   if (error) throw error;
   return count ?? 0;
 };
 
 export const fetchSalesSummary = async (): Promise<SalesSummary> => {
-  const outOfStockIds = await fetchProductIdsByStock('out_of_stock');
   const [total, pending, paid, outOfStock] = await Promise.all([
     countSales((q) => q),
     countSales((q) => applyPaymentStatusFilter(q, 'pendiente')),
     countSales((q) => q.eq('payment_status', 'pagado')),
-    outOfStockIds.length > 0 ? countSales((q) => q.in('product_id', outOfStockIds)) : Promise.resolve(0),
+    countSales((q) => applyStockFilter(q, 'out_of_stock'), true),
   ]);
   return { total, pending, paid, outOfStock };
 };
 
 export const fetchSalesPage = async (filters: SalesFilters, page: number): Promise<SalesPageResult> => {
-  let stockIds: number[] | null = null;
-  if (filters.stock === 'out_of_stock' || filters.stock === 'low_stock') {
-    stockIds = await fetchProductIdsByStock(filters.stock);
-    if (stockIds.length === 0) return { rows: [], totalCount: 0 };
-  }
+  const stockKind: StockKind | null =
+    filters.stock === 'out_of_stock' || filters.stock === 'low_stock' ? filters.stock : null;
 
   const buildQuery = () => {
-    let query = supabase.from('ventas').select(salesColumns(), { count: 'exact' });
+    const columns = stockKind ? `${salesColumns()}, ${STOCK_JOIN}` : salesColumns();
+    let query = supabase.from('ventas').select(columns, { count: 'exact' });
 
     if (filters.paymentStatus) query = applyPaymentStatusFilter(query, filters.paymentStatus);
     if (filters.paymentMethod) query = query.eq('payment_method', filters.paymentMethod);
-    if (stockIds) query = query.in('product_id', stockIds);
+    if (stockKind) query = applyStockFilter(query, stockKind);
     if (filters.search) {
       const term = `%${filters.search}%`;
       query = query.or(`product_name.ilike.${term},buyer_name.ilike.${term},buyer_email.ilike.${term}`);

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installCatalogMock, MOCK_CATEGORIES } from './helpers/catalogMock';
 import {
-  cards, chip, DESKTOP, errorState, productNames, sawSkeleton, settledRequestCount, spaNavigate, urlParams, waitForCards, watchSkeleton,
+  cards, chip, pickChip, DESKTOP, errorState, INITIAL_ATTEMPTS, productNames, sawSkeleton, settledRequestCount, spaNavigate, urlParams, waitForCards, watchSkeleton,
 } from './helpers/catalogUi';
 
 // Cambio de categoría con árbol y facets cacheados (TC-CATF-52 a 59) con endpoint simulado.
@@ -41,12 +41,12 @@ test.describe('cambio de categoría con cachés', () => {
     await page.goto(REMERAS);
     await waitForCards(page);
     await spaNavigate(page, ZAPATOS);
-    await expect(chip(page, '38')).toBeVisible();
+    await expect(chip(page, '38')).toHaveCount(1);
     expect(await settledRequestCount(page, () => mock.requests.length, SETTLE_MS)).toBe(2);
 
     await watchSkeleton(page);
     await spaNavigate(page, REMERAS);
-    await expect(chip(page, 'S')).toBeVisible();
+    await expect(chip(page, 'S')).toHaveCount(1);
     await expect(chip(page, '38')).toHaveCount(0);
     await expect(cards(page)).toHaveCount(24);
     expect(await settledRequestCount(page, () => mock.requests.length, SETTLE_MS)).toBe(2);
@@ -91,7 +91,7 @@ test.describe('cambio de categoría con cachés', () => {
     await page.waitForTimeout(SETTLE_MS / 2);
     mock.setDelay(0);
     await spaNavigate(page, ZAPATOS);
-    await expect(chip(page, '38')).toBeVisible();
+    await expect(chip(page, '38')).toHaveCount(1);
     await page.waitForTimeout(SLOW_RESPONSE_MS * 2);
     const names = await productNames(page);
     expect(names.length).toBeGreaterThan(0);
@@ -122,7 +122,7 @@ test.describe('cambio de categoría con cachés', () => {
     await waitForCards(page);
     expect(new URLSearchParams(mock.requests[0]).getAll('category')).toEqual(['Ropa', 'Remeras']);
     await spaNavigate(page, ZAPATOS);
-    await expect(chip(page, '38')).toBeVisible();
+    await expect(chip(page, '38')).toHaveCount(1);
 
     mock.setCategories([...MOCK_CATEGORIES, { id: 'c-zap-x', name: 'Zapatos', slug: 'zapatos-x', parent_id: 'c-ropa', level: 2 }]);
     await page.clock.fastForward(TTL_PAST_MS);
@@ -147,7 +147,7 @@ test.describe('cambio de categoría con cachés', () => {
     const before = await productNames(page);
 
     await spaNavigate(page, ZAPATOS);
-    await expect(chip(page, '38')).toBeVisible();
+    await expect(chip(page, '38')).toHaveCount(1);
     await page.clock.fastForward(TTL_PAST_MS);
     mock.setPriceOffset(PRICE_BUMP);
     await spaNavigate(page, REMERAS);
@@ -167,19 +167,19 @@ test.describe('cambio de categoría con cachés', () => {
     const mock = await installCatalogMock(page);
     await page.goto(REMERAS);
     await waitForCards(page);
-    await chip(page, 'M').click();
+    await pickChip(page, 'M');
     await expect(chip(page, 'M')).toHaveAttribute('aria-pressed', 'true');
-    await chip(page, 'M').click();
+    await pickChip(page, 'M');
     await expect(chip(page, 'M')).toHaveAttribute('aria-pressed', 'false');
     expect((await catalogFetches(page)).map((call) => call.cache)).toEqual([null, null]);
 
     await page.clock.fastForward(TTL_PAST_MS);
-    await chip(page, 'M').click();
+    await pickChip(page, 'M');
     await expect.poll(async () => (await catalogFetches(page)).length).toBe(3);
     expect((await catalogFetches(page))[2].cache).toBe('no-cache');
 
-    mock.failWith('http500', { times: 1 });
-    await chip(page, 'Negro').click();
+    mock.failWith('http500', { times: INITIAL_ATTEMPTS });
+    await pickChip(page, 'Negro');
     await expect(errorState(page)).toBeVisible();
     await page.getByRole('button', { name: 'Reintentar' }).click();
     await waitForCards(page);

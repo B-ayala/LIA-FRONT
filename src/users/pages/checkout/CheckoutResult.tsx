@@ -44,7 +44,7 @@ const CheckoutResult = () => {
     useInitialLoadTask('route', false);
 
     // MP envía: collection_status=approved|pending|null, status=approved|pending|null,
-    // external_reference=order_ids, payment_id/collection_id=id del pago
+    // external_reference=uuid de la compra (NO ids de venta), payment_id/collection_id=id del pago
     const status = parseStatus(params.get('collection_status') ?? params.get('status') ?? '');
     const { lastOrder, confirm, cancel, retryCancel } = useMpResultSettlement({
         status,

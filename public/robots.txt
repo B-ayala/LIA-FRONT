@@ -3,3 +3,5 @@ Allow: /
 Disallow: /admin
 Disallow: /checkout
 Disallow: /auth/
+
+Sitemap: https://liaa.com.ar/sitemap.xml

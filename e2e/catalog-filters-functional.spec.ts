@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { installCatalogMock, MOCK_CATEGORIES, REMERA_COUNT, type MockCategory } from './helpers/catalogMock';
 import {
-  activeChips, announcer, cards, chip, DESKTOP, MOBILE, openCatalog, PAGE_SIZE, productNames, urlParams, waitForCards,
+  activeChips, announcer, cards, chip, pickChip, DESKTOP, MOBILE, openCatalog, PAGE_SIZE, productNames, urlParams, waitForCards,
 } from './helpers/catalogUi';
 
 // Casos funcionales con endpoint simulado (TC-CATF-05..12, 15..17, 21). Requiere Vite en http://localhost:5173.
@@ -17,11 +17,11 @@ test.describe('funcional de filtros', () => {
   test('talle + color combinados: AND y un request por cambio', async ({ page }) => {
     const mock = await openCatalog(page, '/products?category=Remeras');
     await waitForCards(page);
-    await chip(page, 'M').click();
+    await pickChip(page, 'M');
     // El aviso de la lista base ya dice lo mismo: se espera la request de "M" para no juntar los dos toques en un solo render.
     await expect.poll(() => mock.requests.length).toBe(2);
     await expect(announcer(page)).toHaveText('Mostrando 24 productos. Hay más para ver.');
-    await chip(page, 'Negro').click();
+    await pickChip(page, 'Negro');
     await expect(cards(page)).toHaveCount(NEGRAS);
     await expect(announcer(page)).toHaveText('15 productos encontrados.');
     expect(lastQuery(mock.requests).getAll('size')).toEqual(['M']);
@@ -41,14 +41,14 @@ test.describe('funcional de filtros', () => {
     const mock = await openCatalog(page, '/products?category=Ropa');
     await waitForCards(page);
     expect(new URLSearchParams(mock.requests[0]).getAll('category')).toEqual(['Ropa', 'Remeras']);
-    await expect(chip(page, 'S')).toBeVisible();
+    await expect(chip(page, 'S')).toHaveCount(1);
     await expect(chip(page, '38')).toHaveCount(0);
   });
 
   test('"Todos" (sin categoría) filtra todo el catálogo sin param category', async ({ page }) => {
     const mock = await openCatalog(page, '/products');
     await waitForCards(page);
-    await chip(page, 'Negro').click();
+    await pickChip(page, 'Negro');
     await expect(activeChips(page)).toContainText('Negro');
     expect(lastQuery(mock.requests).getAll('category')).toEqual([]);
     expect(lastQuery(mock.requests).getAll('color')).toEqual(['Negro']);
@@ -102,9 +102,9 @@ test.describe('funcional de filtros', () => {
   test('atrás/adelante restauran filtros y resultados', async ({ page }) => {
     await openCatalog(page, '/products?category=Remeras');
     await waitForCards(page);
-    await chip(page, 'M').click();
+    await pickChip(page, 'M');
     await expect.poll(() => urlParams(page).getAll('size')).toEqual(['M']);
-    await chip(page, 'Negro').click();
+    await pickChip(page, 'Negro');
     await expect.poll(() => urlParams(page).getAll('color')).toEqual(['Negro']);
     await expect(cards(page)).toHaveCount(NEGRAS);
     await page.goBack();
@@ -147,7 +147,7 @@ test.describe('funcional de filtros', () => {
     await waitForCards(page);
     mock.setDelay(1200);
     await page.getByRole('button', { name: 'Ver más' }).click();
-    await chip(page, 'Negro').click();
+    await pickChip(page, 'Negro');
     mock.setDelay(0);
     await expect(cards(page)).toHaveCount(NEGRAS);
     await page.waitForTimeout(1500);

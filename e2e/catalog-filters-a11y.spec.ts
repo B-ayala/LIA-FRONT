@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { announcer, chip, DESKTOP, MOBILE, openCatalog, urlParams, waitForCards } from './helpers/catalogUi';
+import { announcer, chip, pickChip, revealChip, DESKTOP, MOBILE, openCatalog, urlParams, waitForCards } from './helpers/catalogUi';
 
 // Teclado, árbol de accesibilidad, responsive, CLS y reduced-motion con endpoint simulado.
 // El árbol de accesibilidad de Playwright NO equivale a NVDA / VoiceOver / TalkBack: no hay lector real en estas pruebas.
@@ -10,6 +10,9 @@ const MIN_TARGET_PX = 44;
 const TAB_PROBE_LIMIT = 14;
 // Los chips activos ofrecen 44 px de alto con un pseudo-elemento (inset -6px) y 32 px visibles.
 const ACTIVE_CHIP_VISIBLE_PX = 32;
+// Disparadores de los desplegables de desktop con un filtro activo en cada uno (URL_WITH_FILTERS).
+const TALLE_TRIGGER = /^Talle/;
+const COLOR_LABEL = 'Color, 1 seleccionado';
 
 const focusedLabel = (page: Page) =>
   page.evaluate(() => {
@@ -40,30 +43,46 @@ test.describe('teclado en desktop', () => {
     test.skip(browserName === 'webkit', 'Safari no pasa por botones con Tab salvo que se active "acceso total al teclado".');
     await openCatalog(page, URL_WITH_FILTERS);
     await waitForCards(page);
-    await page.getByLabel('Ordenar por').focus();
-    const forward = await tabThrough(page, 9);
-    expect(forward).toEqual([
-      'S', 'M', 'L', 'Blanco', 'Rojo', 'Negro', 'Quitar filtro Talle M', 'Quitar filtro Negro', 'Limpiar todo',
-    ]);
-    await page.getByLabel('Ordenar por').focus();
-    for (let i = 0; i < 9; i += 1) {
+    // Desktop: "Talle" y "Color" son desplegables; cerrados, sus chips no reciben foco.
+    await page.getByRole('button', { name: TALLE_TRIGGER }).focus();
+    expect(await tabThrough(page, 1)).toEqual([COLOR_LABEL]);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('catalog-sort');
+    expect(await tabThrough(page, 3)).toEqual(['Quitar filtro Talle M', 'Quitar filtro Negro', 'Limpiar todo']);
+
+    // Abiertos con Enter, el foco recorre sus chips en orden y el anillo de foco se ve en cada control.
+    await page.getByRole('button', { name: TALLE_TRIGGER }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: TALLE_TRIGGER })).toHaveAttribute('aria-expanded', 'true');
+    const forward: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
       await page.keyboard.press('Tab');
+      forward.push(await focusedLabel(page));
       expect((await focusRingOf(page)).style).toBe('solid');
       expect((await focusRingOf(page)).width).toBeGreaterThanOrEqual(2);
     }
+    expect(forward).toEqual(['S', 'M', 'L', COLOR_LABEL]);
+    await page.keyboard.press('Enter');
+    expect(await tabThrough(page, 3)).toEqual(['Blanco', 'Rojo', 'Negro']);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('catalog-sort');
+    expect(await tabThrough(page, 3)).toEqual(['Quitar filtro Talle M', 'Quitar filtro Negro', 'Limpiar todo']);
     await page.keyboard.press('Tab');
     expect(await focusedLabel(page)).toContain('Leer más');
-    const backward = await tabThrough(page, 9, 'Shift+Tab');
-    expect(backward).toEqual([
-      'Limpiar todo', 'Quitar filtro Negro', 'Quitar filtro Talle M', 'Negro', 'Rojo', 'Blanco', 'L', 'M', 'S',
-    ]);
+    const backward = await tabThrough(page, 3, 'Shift+Tab');
+    expect(backward).toEqual(['Limpiar todo', 'Quitar filtro Negro', 'Quitar filtro Talle M']);
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('catalog-sort');
+    expect(await tabThrough(page, 7, 'Shift+Tab')).toEqual(['Negro', 'Rojo', 'Blanco', COLOR_LABEL, 'L', 'M', 'S']);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: TALLE_TRIGGER })).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('Espacio y Enter alternan chips y quitan filtros activos; el orden se cambia con flechas', async ({ page, browserName }) => {
     test.skip(browserName === 'webkit', 'Safari no pasa por botones con Tab salvo que se active "acceso total al teclado".');
     await openCatalog(page, '/products?category=Remeras');
     await waitForCards(page);
-    await chip(page, 'S').focus();
+    await (await revealChip(page, 'S')).focus();
     await page.keyboard.press('Space');
     await expect(chip(page, 'S')).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Tab');
@@ -147,8 +166,8 @@ test.describe('árbol de accesibilidad (NO equivale a un lector de pantalla real
     await waitForCards(page);
     await expect(page.getByRole('region', { name: 'Ordenar y filtrar productos' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Ordenar por' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Talle' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Color' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Talle, 1 seleccionado' })).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('button', { name: 'Color, 1 seleccionado' })).toHaveAttribute('aria-expanded', 'false');
     await expect(chip(page, 'M')).toHaveAttribute('aria-pressed', 'true');
     await expect(chip(page, 'S')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('button', { name: 'Quitar filtro Talle M' })).toBeVisible();
@@ -158,9 +177,12 @@ test.describe('árbol de accesibilidad (NO equivale a un lector de pantalla real
     await expect(live).toHaveAttribute('aria-live', 'polite');
     await expect(live).toHaveText('15 productos encontrados.');
     await expect(page.locator('.catalog-chip__check, .catalog-chip__swatch').first()).toHaveAttribute('aria-hidden', 'true');
-    const snapshot = await page.locator('.catalog-toolbar').ariaSnapshot();
-    expect(snapshot).toContain('button "M" [pressed]');
-    expect(snapshot).toContain('button "Negro" [pressed]');
+    await page.getByRole('button', { name: 'Talle, 1 seleccionado' }).click();
+    await expect(page.getByRole('group', { name: 'Talle' })).toBeVisible();
+    expect(await page.locator('.catalog-toolbar').ariaSnapshot()).toContain('button "M" [pressed]');
+    await page.getByRole('button', { name: 'Color, 1 seleccionado' }).click();
+    await expect(page.getByRole('group', { name: 'Color' })).toBeVisible();
+    expect(await page.locator('.catalog-toolbar').ariaSnapshot()).toContain('button "Negro" [pressed]');
   });
 
   test('mobile: el sheet es un diálogo modal con título, y el fondo queda oculto al lector', async ({ page }) => {
@@ -183,7 +205,7 @@ test.describe('árbol de accesibilidad (NO equivale a un lector de pantalla real
     await waitForCards(page);
     await page.setViewportSize(DESKTOP);
     mock.setDelay(600);
-    await chip(page, 'Negro').click();
+    await pickChip(page, 'Negro');
     await expect(announcer(page)).toHaveText('');
     await expect(announcer(page)).toHaveText('15 productos encontrados.');
   });
@@ -203,9 +225,11 @@ const measureControls = (page: Page, selector: string) =>
     .map((node) => {
       const rect = node.getBoundingClientRect();
       const label = node.getAttribute('aria-label') || node.textContent?.trim() || node.tagName;
-      return { label, width: rect.width, height: rect.height };
+      // Fuera de pantalla u ocultos (carrito cerrado, desplegable cerrado) no se pueden tocar: no cuentan.
+      return { label, width: rect.width, height: rect.height, visible: node.checkVisibility({ visibilityProperty: true }) };
     })
-    .filter((item) => item.width > 0));
+    .filter((item) => item.visible && item.width > 0)
+    .map(({ label, width, height }) => ({ label, width, height })));
 
 test.describe('responsive', () => {
   for (const viewport of WIDTHS) {
@@ -293,7 +317,8 @@ test.describe('responsive', () => {
     await openCatalog(page, URL_WITH_FILTERS);
     await waitForCards(page);
     await expect(page.getByRole('button', { name: /^Filtrar/ })).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Talle' })).toBeVisible();
+    await expect(page.getByRole('button', { name: TALLE_TRIGGER })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Color/ })).toBeVisible();
   });
 });
 
@@ -323,12 +348,14 @@ test.describe('CLS (PerformanceObserver layout-shift)', () => {
     await openCatalog(page, '/products?category=Remeras');
     await waitForCards(page);
     await shiftTotal(page);
-    await chip(page, 'M').click();
+    await pickChip(page, 'M');
     expect(await shiftTotal(page)).toBeLessThan(CLS_BUDGET);
-    await chip(page, 'Negro').click();
+    await pickChip(page, 'Negro');
     expect(await shiftTotal(page)).toBeLessThan(CLS_BUDGET);
     await page.getByLabel('Ordenar por').selectOption('price_asc');
     expect(await shiftTotal(page)).toBeLessThan(CLS_BUDGET);
+    // El desplegable de "Color" quedó abierto encima de los filtros activos: se cierra como lo haría el usuario.
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Limpiar todo' }).click();
     expect(await shiftTotal(page)).toBeLessThan(CLS_BUDGET);
   });

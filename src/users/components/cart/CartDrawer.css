@@ -28,11 +28,15 @@
   flex-direction: column;
   box-shadow: -4px 0 24px rgba(0, 0, 0, 0.12);
   transform: translateX(100%);
-  transition: transform 0.3s var(--transition-curve, ease);
+  /* Cerrado queda oculto también para lectores de pantalla y Tab; la visibilidad cambia al terminar la salida. */
+  visibility: hidden;
+  transition: transform 0.3s var(--transition-curve, ease), visibility 0s linear 0.3s;
 }
 
 .cart-drawer.active {
   transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.3s var(--transition-curve, ease), visibility 0s;
 }
 
 /* Header */

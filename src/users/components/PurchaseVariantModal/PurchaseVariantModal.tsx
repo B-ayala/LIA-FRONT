@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import type { Product, Variant } from '../../../types/product';
 import type { UnitVariants } from '../../../store/cartStore';
 import { parseColorOption } from '../../../utils/constants';
@@ -9,6 +9,7 @@ import {
   getMissingVariantSelections,
   isVariantOptionAvailable,
 } from '../../../utils/productVariants';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 import './PurchaseVariantModal.css';
 
 interface Props {
@@ -58,6 +59,9 @@ const PurchaseVariantModal = ({
     }
   }, [allUnitsShareSameVariants, initialUnitVariantsSignature, initialVariantsSignature, isOpen, quantity]);
 
+  const titleId = useId();
+  const { dialogRef, onKeyDown } = useDialogA11y({ open: isOpen, onClose });
+
   if (!isOpen) return null;
 
   const variants = product.variants ?? [];
@@ -104,12 +108,21 @@ const PurchaseVariantModal = ({
 
   return (
     <div className="pvm-overlay" onClick={onClose}>
-      <div className="pvm-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="pvm-close" onClick={onClose}>✕</button>
+      <div
+        ref={dialogRef}
+        className="pvm-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={onKeyDown}
+      >
+        <button type="button" className="pvm-close" onClick={onClose} aria-label="Cerrar">✕</button>
 
         {mode === 'ask' ? (
           <>
-            <h3 className="pvm-title">Selección de variantes</h3>
+            <h3 id={titleId} className="pvm-title">Selección de variantes</h3>
             <p className="pvm-subtitle">
               Estás comprando <strong>{quantity} unidades</strong>. ¿Querés aplicar el mismo color y talle a todas?
             </p>
@@ -158,7 +171,7 @@ const PurchaseVariantModal = ({
           </>
         ) : (
           <>
-            <h3 className="pvm-title">Configurar cada unidad</h3>
+            <h3 id={titleId} className="pvm-title">Configurar cada unidad</h3>
             <div className="pvm-units">
               {Array.from({ length: quantity }, (_, i) => (
                 <div key={i} className="pvm-unit">
@@ -229,6 +242,8 @@ const VariantSelector = ({ variant, selected, onChange }: VariantSelectorProps) 
               className={`pvm-color-circle ${selected === option ? 'pvm-color-circle--selected' : ''}`}
               style={{ backgroundColor: hex }}
               title={colorName}
+              aria-label={colorName}
+              aria-pressed={selected === option}
               onClick={() => onChange(option)}
             />
           ) : (

@@ -246,6 +246,8 @@ test.describe('Admin: modal de producto', () => {
     await page.getByPlaceholder('Ej: Remera Básica').fill('Zapato Nuevo');
     await page.getByPlaceholder('0.00').fill('50000');
     await page.getByLabel(TRANSFER_LABEL).fill('45000');
+    // Sin foto ni categoría solo puede guardarse como borrador: un producto Activo tiene que estar completo.
+    await page.locator('select').filter({ has: page.getByRole('option', { name: 'Inactivo' }) }).selectOption({ label: 'Inactivo' });
     await goToPreview(page);
     await page.getByRole('button', { name: 'Confirmar' }).click();
 

@@ -33,8 +33,13 @@ export interface MpResultSettlement {
 
 const isUsablePaymentId = (paymentId: string): boolean => paymentId !== '' && paymentId !== 'null';
 
-const parseExternalRef = (externalRef: string): string[] =>
-  externalRef.split(',').map((id) => id.trim()).filter(Boolean);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** La `external_reference` de MP es el uuid de la COMPRA (no ids de venta); otra cosa se descarta. */
+const parsePurchaseRef = (externalRef: string): string | null => {
+  const ref = externalRef.trim();
+  return UUID_PATTERN.test(ref) ? ref.toLowerCase() : null;
+};
 
 const initialConfirm = (status: ResultStatus, paymentId: string): ConfirmState => {
   if (status !== 'approved') return 'idle';
@@ -75,13 +80,16 @@ export const useMpResultSettlement = ({ status, paymentId, externalRef }: MpResu
   const authInitialized = useAuthStore((s) => s.authInitialized);
   const [pending] = useState(() => readPendingMpPurchase());
   const [lastOrder] = useState(() => readLastOrder());
-  const [orderIds] = useState(() => {
-    const fromUrl = parseExternalRef(externalRef);
-    return fromUrl.length > 0 ? fromUrl : readPendingOrderIds();
-  });
+  // Los ids de venta salen SIEMPRE de lo guardado al pagar; la referencia de MP se manda aparte
+  // para que el backend encuentre la compra aunque esta pestaña no tenga nada guardado.
+  const [cancelRequest] = useState(() => ({
+    orderIds: readPendingOrderIds(),
+    purchaseRef: parsePurchaseRef(externalRef),
+  }));
+  const hasSomethingToRelease = cancelRequest.orderIds.length > 0 || cancelRequest.purchaseRef !== null;
   const confirm = useConfirmPayment(initialConfirm(status, paymentId), paymentId);
   const [cancel, setCancel] = useState(() => ({
-    state: (status === 'failure' && orderIds.length > 0 ? 'releasing' : 'idle') as CancelView,
+    state: (status === 'failure' && hasSomethingToRelease ? 'releasing' : 'idle') as CancelView,
     attempt: 0,
   }));
   const settledRef = useRef(false);
@@ -104,7 +112,7 @@ export const useMpResultSettlement = ({ status, paymentId, externalRef }: MpResu
       setCancel((current) => ({ ...current, state }));
     };
     const timer = window.setTimeout(() => finish('error'), RELEASE_UI_TIMEOUT_MS);
-    void cancelMpOrders(orderIds).then((outcome) => {
+    void cancelMpOrders(cancelRequest).then((outcome) => {
       window.clearTimeout(timer);
       if (!active) return;
       applyMpCancelOutcome(outcome, lastOrder);
@@ -114,7 +122,7 @@ export const useMpResultSettlement = ({ status, paymentId, externalRef }: MpResu
       active = false;
       window.clearTimeout(timer);
     };
-  }, [cancel.state, cancel.attempt, owner, orderIds, lastOrder]);
+  }, [cancel.state, cancel.attempt, owner, cancelRequest, lastOrder]);
 
   const retryCancel = useCallback(() => {
     setCancel((current) => ({ state: 'releasing', attempt: current.attempt + 1 }));

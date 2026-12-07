@@ -29,6 +29,7 @@ import VariantsTutorialModal from '../VariantsTutorial/VariantsTutorialModal';
 import CloudinaryImagePicker from '../CloudinaryImagePicker/CloudinaryImagePicker';
 import ProductCardOptionsEditor, { type ProductCardOptionsEditorHandle } from '../ProductCardOptionsEditor/ProductCardOptionsEditor';
 import type { ProductCardOptionsValue } from '../../../types/productCardOption';
+import { useDialogA11y } from '../../../hooks/useDialogA11y';
 import './ProductModal.css';
 import './ProductModalStylesExtension.css';
 
@@ -771,12 +772,18 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
         setFaqs(updated);
     };
 
+    const closeCreateCategory = () => { setShowCategoryModal(false); setNewCatName(''); setCategoryError(''); setNewCatParentId(null); };
+    const closeManageCategories = () => { setShowManageCatModal(false); setManageCatError(''); };
+    const createCategoryDialog = useDialogA11y({ open: showCategoryModal, onClose: closeCreateCategory });
+    const manageCategoriesDialog = useDialogA11y({ open: showManageCatModal, onClose: closeManageCategories });
+
     return (
         <>
         <Modal
             isOpen={isOpen}
             onClose={onClose}
             title={product ? 'Editar Producto' : 'Nuevo Producto'}
+            disableEnforceFocus={pickerOpen}
         >
             <div className="product-modal-container">
                 <div className="product-modal-sidebar">
@@ -1064,6 +1071,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                                     className="img-manager__delete-btn"
                                                     onClick={() => removeImage(i)}
                                                     title="Eliminar imagen"
+                                                    aria-label={`Eliminar imagen ${i + 1}`}
                                                 >✕</button>
                                             </div>
                                         ))}
@@ -1185,6 +1193,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                                                         type="button"
                                                                         className="color-palette__swatch-delete"
                                                                         title={`Eliminar ${colorName} de la paleta`}
+                                                                        aria-label={`Eliminar ${colorName} de la paleta`}
                                                                         onClick={() => {
                                                                             deleteCustomPaletteColor(colorName);
                                                                             const newSelected = selectedColors.filter(c => c !== entry);
@@ -1211,6 +1220,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                                                         <button
                                                                             type="button"
                                                                             className="color-custom-tag__remove"
+                                                                            aria-label={`Quitar ${cName}`}
                                                                             onClick={() => {
                                                                                 const current = selectedColors.filter(s => s !== c);
                                                                                 updateVariant(i, 'optionsText', current.join(', '));
@@ -1773,6 +1783,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                         className="admin-btn-secondary"
                                         style={{ flexShrink: 0 }}
                                         onClick={() => removeSpec(i)}
+                                        aria-label={`Quitar característica ${i + 1}`}
                                     >
                                         ✕
                                     </button>
@@ -1835,10 +1846,19 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
             {showCategoryModal && (
                 <div
                     className="cat-modal-overlay"
-                    onClick={() => { setShowCategoryModal(false); setNewCatName(''); setCategoryError(''); setNewCatParentId(null); }}
+                    onClick={closeCreateCategory}
                 >
-                    <div className="cat-modal cat-modal--create" onClick={e => e.stopPropagation()}>
-                        <h4 className="cat-modal__title">Nueva Categoría</h4>
+                    <div
+                        ref={createCategoryDialog.dialogRef}
+                        className="cat-modal cat-modal--create"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="cat-modal-create-title"
+                        tabIndex={-1}
+                        onClick={e => e.stopPropagation()}
+                        onKeyDown={createCategoryDialog.onKeyDown}
+                    >
+                        <h4 id="cat-modal-create-title" className="cat-modal__title">Nueva Categoría</h4>
                         <div className="form-group">
                             <label>Nombre</label>
                             <input
@@ -1896,7 +1916,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                             <button
                                 type="button"
                                 className="admin-btn-secondary"
-                                onClick={() => { setShowCategoryModal(false); setNewCatName(''); setCategoryError(''); setNewCatParentId(null); }}
+                                onClick={closeCreateCategory}
                                 disabled={savingCategory}
                             >
                                 Cancelar
@@ -1917,14 +1937,23 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
             {showManageCatModal && (
                 <div
                     className="cat-modal-overlay"
-                    onClick={() => { setShowManageCatModal(false); setManageCatError(''); }}
+                    onClick={closeManageCategories}
                 >
-                    <div className="cat-modal cat-modal--manage" onClick={e => e.stopPropagation()}>
+                    <div
+                        ref={manageCategoriesDialog.dialogRef}
+                        className="cat-modal cat-modal--manage"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="cat-modal-manage-title"
+                        tabIndex={-1}
+                        onClick={e => e.stopPropagation()}
+                        onKeyDown={manageCategoriesDialog.onKeyDown}
+                    >
 
                         {/* ── Header ── */}
                         <div className="cat-manage-header">
                             <div className="cat-manage-header-info">
-                                <h4 className="cat-manage-title">Gestionar Categorías</h4>
+                                <h4 id="cat-modal-manage-title" className="cat-manage-title">Gestionar Categorías</h4>
                                 <p className="cat-manage-subtitle">
                                     {categoryTree.length} principal{categoryTree.length !== 1 ? 'es' : ''} · {dbCategories.length} en total
                                 </p>
@@ -1932,8 +1961,9 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                             <button
                                 type="button"
                                 className="cat-manage-close-btn"
-                                onClick={() => { setShowManageCatModal(false); setManageCatError(''); }}
+                                onClick={closeManageCategories}
                                 title="Cerrar"
+                                aria-label="Cerrar gestión de categorías"
                             >
                                 ✕
                             </button>
@@ -2088,7 +2118,7 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                             <button
                                 type="button"
                                 className="admin-btn-primary"
-                                onClick={() => { setShowManageCatModal(false); setManageCatError(''); }}
+                                onClick={closeManageCategories}
                             >
                                 Cerrar
                             </button>

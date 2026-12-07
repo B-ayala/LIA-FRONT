@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, ShoppingBag, Users, Info, Settings, LogOut, Image, Palette, BarChart2, Truck, Boxes, Ruler, Undo2, FileText, ShieldCheck } from 'lucide-react';
+import { Home, ShoppingBag, Users, Info, Settings, LogOut, Image, Palette, BarChart2, Truck, Boxes, Ruler, Undo2, FileText, ShieldCheck, Inbox } from 'lucide-react';
 import { useLogoutConfirmation } from '../../hooks/useLogoutConfirmation';
 // @ts-expect-error - vite-imagetools query param
 import logoImg from '../../assets/img/logo.jpeg?w=120&format=webp&quality=80';
@@ -9,7 +9,7 @@ import './AdminSidebar.css';
 const ConfirmationModal = lazy(() => import('../../components/common/Modal/ConfirmationModal'));
 
 const AdminSidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean, toggleSidebar: () => void }) => {
-    const { requestLogout, dialogProps: logoutDialogProps } = useLogoutConfirmation();
+    const { requestLogout, dialogProps: logoutDialogProps } = useLogoutConfirmation('admin');
 
     const navItems = [
         { path: '/admin', name: 'Inicio', icon: Home },
@@ -19,6 +19,7 @@ const AdminSidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean, toggleSideba
         { path: '/admin/sales', name: 'Ventas', icon: BarChart2 },
         { path: '/admin/dispatches', name: 'Despachos', icon: Truck },
         { path: '/admin/arrepentimientos', name: 'Arrepentimientos', icon: Undo2 },
+        { path: '/admin/mensajes', name: 'Mensajes', icon: Inbox },
         { path: '/admin/terminos', name: 'Términos y condiciones', icon: FileText },
         { path: '/admin/privacidad', name: 'Política de privacidad', icon: ShieldCheck },
         { path: '/admin/users', name: 'Usuarios', icon: Users },

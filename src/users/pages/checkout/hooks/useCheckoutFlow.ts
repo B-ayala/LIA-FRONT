@@ -17,23 +17,34 @@ import { useCheckoutPayment } from './useCheckoutPayment';
 import { useTransferNudge } from './useTransferNudge';
 import { useCartFreshness, type CartFreshness } from './useCartFreshness';
 import type { ReleaseStatus } from './useReleaseAbandonedMpPayment';
+import type { TermsGateStatus } from './useTermsReacceptance';
 
 const VERIFYING_MESSAGE = 'Estamos verificando el precio y el stock de tu pedido…';
 const INVALID_ITEMS_MESSAGE = 'Revisá los productos marcados en tu pedido antes de pagar.';
 const RELEASING_MESSAGE = 'Liberando tu reserva anterior…';
 const HELD_MESSAGE = 'Tu pago anterior todavía se está procesando. No vuelvas a pagar.';
+const TERMS_CHECKING_MESSAGE = 'Estamos verificando los Términos y condiciones…';
+export const TERMS_NEEDED_MESSAGE = 'Aceptá los Términos y condiciones actualizados para poder pagar.';
 
 /** Motivo por el que no se puede enviar el pago ahora (además de los datos del comprador). */
-const getSubmitLockReason = (freshness: CartFreshness, release: ReleaseStatus): string | null => {
+const getSubmitLockReason = (freshness: CartFreshness, release: ReleaseStatus, terms: TermsGateStatus): string | null => {
   if (release === 'releasing') return RELEASING_MESSAGE;
   if (release === 'held') return HELD_MESSAGE;
+  if (terms === 'checking') return TERMS_CHECKING_MESSAGE;
+  if (terms === 'needed') return TERMS_NEEDED_MESSAGE;
   if (freshness.status === 'loading') return VERIFYING_MESSAGE;
   if (Object.keys(freshness.issues).length > 0) return INVALID_ITEMS_MESSAGE;
   return null;
 };
 
 /** Orquesta el estado del checkout (datos, entrega, pago, paso, stock fresco y nudge) para el container. */
-export const useCheckoutFlow = (user: AuthUser, items: CheckoutItem[], isDirectPurchase: boolean, releaseStatus: ReleaseStatus) => {
+export const useCheckoutFlow = (
+  user: AuthUser,
+  items: CheckoutItem[],
+  isDirectPurchase: boolean,
+  releaseStatus: ReleaseStatus,
+  termsStatus: TermsGateStatus,
+) => {
   const clearCart = useCartStore((s) => s.clearCart);
   const [nameDraft, setNameDraft] = useState('');
   const location = useLocation();
@@ -51,7 +62,7 @@ export const useCheckoutFlow = (user: AuthUser, items: CheckoutItem[], isDirectP
   // mientras se verifica el stock).
   const blockReason = getCheckoutBlockReason(totals, buyerName, buyerEmail);
   const freshness = useCartFreshness(items);
-  const submitLockReason = getSubmitLockReason(freshness, releaseStatus);
+  const submitLockReason = getSubmitLockReason(freshness, releaseStatus, termsStatus);
   const stepper = useCheckoutStep(blockReason === null);
   const nudge = useTransferNudge(clearCart);
   const pay = useCheckoutPayment({

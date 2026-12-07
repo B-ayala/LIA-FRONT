@@ -15,7 +15,7 @@ export const isValidEmail = (email: string): boolean =>
 export const validateEmail = (email: string): string | null => {
   const value = email.trim();
   if (!value) return 'El correo electrónico es requerido';
-  if (!isValidEmail(value)) return 'Ingresa un correo válido';
+  if (!isValidEmail(value)) return 'Ingresá un correo válido';
   return null;
 };
 
@@ -69,6 +69,6 @@ export const PHONE_HINT = '7 a 20 caracteres: números, espacios, guiones y par�
 
 export const validatePhone = (phone: string): string | null => {
   if (!phone.trim()) return 'El número de celular es requerido';
-  if (!PHONE_REGEX.test(phone.trim())) return 'Ingresa un número de celular válido (7 a 20 caracteres)';
+  if (!PHONE_REGEX.test(phone.trim())) return 'Ingresá un número de celular válido (7 a 20 caracteres)';
   return null;
 };

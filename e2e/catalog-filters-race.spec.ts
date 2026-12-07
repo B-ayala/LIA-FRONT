@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { activeChips, chip, DESKTOP, urlParams } from './helpers/catalogUi';
+import { activeChips, chip, DESKTOP, pickChip, revealChip, urlParams } from './helpers/catalogUi';
 import { installCatalogMock } from './helpers/catalogMock';
 
 // Carrera de toques rápidos (TC-CATF-32) con endpoint simulado. Requiere Vite en http://localhost:5173.
@@ -10,11 +10,9 @@ test.describe('carreras de filtros (TC-CATF-32)', () => {
   test('talle y color tocados sin pausa quedan aplicados los dos', async ({ page }) => {
     await installCatalogMock(page);
     await page.goto('/products?category=Remeras');
-    const size = chip(page, 'M');
-    const color = chip(page, 'Negro');
-    await expect(size).toBeVisible();
-    await size.click();
-    await color.click();
+    // En desktop cada chip está en su desplegable: abrir "Color" no debe perder el talle recién tocado.
+    await pickChip(page, 'M');
+    await pickChip(page, 'Negro');
     await expect(activeChips(page)).toContainText('Talle M');
     await expect(activeChips(page)).toContainText('Negro');
     expect(urlParams(page).getAll('size')).toEqual(['M']);
@@ -24,7 +22,7 @@ test.describe('carreras de filtros (TC-CATF-32)', () => {
   test('dos toques en el mismo turno de eventos (sin render entre medio) también se conservan', async ({ page }) => {
     await installCatalogMock(page);
     await page.goto('/products?category=Remeras');
-    await expect(chip(page, 'M')).toBeVisible();
+    await expect(chip(page, 'M')).toHaveCount(1);
     await page.evaluate(() => {
       const buttons = [...document.querySelectorAll<HTMLButtonElement>('.catalog-chip')];
       buttons.find((b) => b.textContent?.trim() === 'M')?.click();
@@ -37,8 +35,7 @@ test.describe('carreras de filtros (TC-CATF-32)', () => {
   test('doble click rápido en el mismo chip lo activa y desactiva (queda sin filtro)', async ({ page }) => {
     const mock = await installCatalogMock(page);
     await page.goto('/products?category=Remeras');
-    await expect(chip(page, 'M')).toBeVisible();
-    await chip(page, 'M').dblclick();
+    await (await revealChip(page, 'M')).dblclick();
     await expect(chip(page, 'M')).toHaveAttribute('aria-pressed', 'false');
     expect(urlParams(page).getAll('size')).toEqual([]);
     await expect(activeChips(page)).toHaveCount(0);

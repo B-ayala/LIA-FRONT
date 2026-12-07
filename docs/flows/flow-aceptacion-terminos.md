@@ -20,18 +20,19 @@ Dejar constancia de qué versión de los Términos aceptó cada cuenta, y pedir 
 
 ## Pasos principales (happy path)
 1. **Registro:** el cliente tilda "Acepto los Términos y la Política de privacidad". El front crea la cuenta con `terms_version` y `terms_accepted_at` en los datos del usuario y envía `POST /api/terms/registration` (constancia con IP).
-2. **Pago, cuenta que ya aceptó la versión vigente:** el paso Pago muestra el aviso "Al pagar aceptás los Términos y condiciones (versión X)". Sin casilla.
-3. **Pago, cuenta que no la aceptó** (cuentas anteriores al tilde del registro, o versión nueva): aparece la casilla. Al pagar, el front llama `POST /api/terms/accept` y recién después crea el pedido.
-4. **Checkout:** no pide ni muestra términos. Si la cuenta ya aceptó la versión vigente, el backend guarda una fila `checkout` con el N° de pedido y la versión que fija el servidor; si no, la compra sigue igual y no se registra constancia.
+2. **Checkout, cuenta que ya aceptó la versión vigente:** al entrar se consulta `GET /api/terms/status` (`useTermsReacceptance`); con `accepted: true` no se muestra nada y el pago queda habilitado.
+3. **Checkout, cuenta que no aceptó la versión vigente** (cuentas anteriores al tilde del registro, o el admin publicó un "cambio importante" después; N-004): se abre `TermsReacceptModal` con los Términos y el botón de pago queda bloqueado con "Aceptá los Términos y condiciones actualizados para poder pagar.". Al aceptar, el front llama `POST /api/terms/accept` (constancia `reacceptance`), cierra el modal y habilita el pago.
+4. **Compra:** el backend no exige los términos. Si la cuenta ya aceptó la versión vigente guarda una fila `checkout` con el N° de pedido y la versión que fija el servidor; si no, la compra sigue igual y no se registra constancia.
 
 ## Caminos alternativos
-- Si el admin publica una versión nueva mientras el cliente está en el paso Pago: `accept` responde 409 `TERMS_VERSION_OUTDATED`; el front avisa, muestra la versión nueva y vuelve a pedir el tilde. No se crea el pedido.
-- Si la versión cambió después de que la cuenta aceptó: la compra no se bloquea y no queda constancia `checkout` de la versión nueva.
+- Si el admin publica otra versión mientras el modal está abierto: `accept` responde 409 `TERMS_VERSION_OUTDATED`; el modal toma la versión nueva, avisa y vuelve a pedir que la acepte.
+- Si el cliente cierra el modal sin aceptar: el pago sigue bloqueado y el aviso "Revisar y aceptar" del checkout lo vuelve a abrir.
+- El bloqueo es solo del front: el backend no rechaza la compra por los términos (decisión de 2026-12-05; un cliente que no use la tienda podría comprar sin re-aceptar y esa compra queda sin constancia).
 - Si falla `POST /api/terms/registration`: el registro sigue (es solo evidencia).
 
 ## Errores esperados
-- `GET /api/terms/status` falla → el pago queda bloqueado con "No pudimos verificar los términos y condiciones. Recargá la página e intentá de nuevo."
-- `POST /api/terms/accept` con base caída → 500 con mensaje humano; no se crea el pedido.
+- Mientras se consulta `GET /api/terms/status` el pago espera con "Estamos verificando los Términos y condiciones…". Si la consulta falla, NO se bloquea la compra (el backend la permite igual; bloquear por una falla de red dejaría sin vender).
+- `POST /api/terms/accept` falla → mensaje humano en el modal, el pago sigue bloqueado y se puede reintentar.
 - Checkout sin aceptación vigente → la compra procede (ya no devuelve 409 `TERMS_NOT_ACCEPTED`).
 
 ## Diagrama
@@ -50,13 +51,16 @@ sequenceDiagram
   F->>B: GET /api/terms/status
   B->>S: versión vigente + ¿aceptó?
   alt no aceptó la versión vigente
-    C->>F: tilda la casilla y paga
+    F->>C: modal con los Términos, pago bloqueado
+    C->>F: Acepto
     F->>B: POST /api/terms/accept
     B->>S: INSERT (context=reacceptance, IP)
   end
   F->>B: POST /api/orders/transfer | mp-preference
-  B->>S: ¿aceptó? sí → reserva y crea venta
-  B->>S: INSERT (context=checkout, N° de pedido)
+  B->>S: reserva y crea venta (sin exigir términos)
+  opt la cuenta aceptó la versión vigente
+    B->>S: INSERT (context=checkout, N° de pedido)
+  end
 ```
 
 ## Datos involucrados

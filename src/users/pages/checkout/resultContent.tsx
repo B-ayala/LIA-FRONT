@@ -47,6 +47,7 @@ const approvedView = (confirm: ConfirmState, pickupHours: string, shippingMethod
 const FAILURE_NOTES: Partial<Record<CancelView, string>> = {
   releasing: 'Liberando tu reserva…',
   error: 'No pudimos liberar tu reserva ahora. Se libera sola en unos minutos, o podés reintentar.',
+  not_found: 'No encontramos una reserva activa de esta compra: no tenés nada pendiente.',
 };
 
 const failureView = (cancel: CancelView): ResultView => {

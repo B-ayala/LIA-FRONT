@@ -6,11 +6,30 @@ export const MOBILE = { width: 375, height: 667 };
 export const PAGE_SIZE = 24;
 // Mismo valor que DEFAULT_TIMEOUT_MS de src/utils/withTimeout.ts.
 export const WITHTIMEOUT_MS = 8000;
+// Mismo valor que MAX_INITIAL_ATTEMPTS de useCatalogProducts: la primera carga se reintenta sola (backend dormido).
+export const INITIAL_ATTEMPTS = 3;
 
 export const urlParams = (page: Page) => new URL(page.url()).searchParams;
 export const cards = (page: Page) => page.locator('.product-grid .product-card');
 export const activeChips = (page: Page) => page.getByRole('group', { name: 'Filtros activos' });
-export const chip = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+// includeHidden: en desktop los chips viven en desplegables cerrados (visibility: hidden) y igual tienen estado.
+export const chip = (page: Page, name: string) => page.getByRole('button', { name, exact: true, includeHidden: true });
+
+/** Deja el chip a la vista: en desktop abre el desplegable ("Talle" / "Color") que lo contiene si está cerrado. */
+export const revealChip = async (page: Page, name: string) => {
+  const target = chip(page, name);
+  await expect(target).toHaveCount(1);
+  const panel = page.locator('.catalog-dropdown__panel').filter({ has: target });
+  if ((await panel.count()) > 0 && (await panel.getAttribute('data-open')) !== 'true') {
+    await page.locator('.catalog-dropdown').filter({ has: target }).locator('.catalog-dropdown__trigger').click();
+  }
+  await expect(target).toBeVisible();
+  return target;
+};
+
+export const pickChip = async (page: Page, name: string) => {
+  await (await revealChip(page, name)).click();
+};
 // El loader global también usa role=status: se apunta al aviso de resultados.
 export const announcer = (page: Page) => page.locator('p.sr-only[role="status"]');
 export const errorState = (page: Page) =>

@@ -22,6 +22,7 @@ import {
 } from '../../../services/productService';
 import CloudinaryStorageUsage from '../../components/CloudinaryStorageUsage/CloudinaryStorageUsage';
 import LiaLoader from '../../../components/common/LiaLoader/LiaLoader';
+import ManagerDialog from './ManagerDialog';
 import './CloudinaryManager.css';
 import { buildCloudinaryUrl } from '../../../utils/cloudinary';
 
@@ -563,10 +564,9 @@ const CloudinaryManager = () => {
 
       {/* ── Confirm delete folder ── */}
       {confirmDeleteFolder && (
-        <div className="cloudinary-modal-overlay" onClick={() => setConfirmDeleteFolder(null)}>
-          <div className="cloudinary-confirm-modal" onClick={e => e.stopPropagation()}>
-            <Folder size={32} style={{ color: '#f59e0b' }} />
-            <h3>¿Eliminar carpeta?</h3>
+        <ManagerDialog onClose={() => setConfirmDeleteFolder(null)} className="cloudinary-confirm-modal" labelledBy="cld-delete-folder-title">
+            <Folder size={32} style={{ color: '#f59e0b' }} aria-hidden="true" />
+            <h3 id="cld-delete-folder-title">¿Eliminar carpeta?</h3>
             <p className="cloudinary-confirm-name">{confirmDeleteFolder.path}</p>
             <p className="cloudinary-confirm-warning">
               Solo se puede eliminar si está vacía. Esta acción no se puede deshacer.
@@ -577,15 +577,13 @@ const CloudinaryManager = () => {
                 <Trash2 size={14} /> Eliminar
               </button>
             </div>
-          </div>
-        </div>
+        </ManagerDialog>
       )}
 
       {/* ── Confirm delete image ── */}
       {confirmDeleteImg && (
-        <div className="cloudinary-modal-overlay" onClick={closeDeleteModal}>
-          <div className="cloudinary-confirm-modal" onClick={e => e.stopPropagation()}>
-            <h3>¿Eliminar imagen?</h3>
+        <ManagerDialog onClose={closeDeleteModal} className="cloudinary-confirm-modal" labelledBy="cld-delete-image-title">
+            <h3 id="cld-delete-image-title">¿Eliminar imagen?</h3>
             <img src={confirmDeleteImg.secure_url} alt={confirmDeleteImg.public_id} className="cloudinary-confirm-preview" />
             <p className="cloudinary-confirm-name">{confirmDeleteImg.public_id.split('/').pop()}</p>
 
@@ -643,15 +641,13 @@ const CloudinaryManager = () => {
                 {imageUsage && hasUsage(imageUsage) ? 'Eliminar de todas formas' : 'Eliminar'}
               </button>
             </div>
-          </div>
-        </div>
+        </ManagerDialog>
       )}
 
       {/* ── Image preview ── */}
       {preview && (
-        <div className="cloudinary-modal-overlay" onClick={() => setPreview(null)}>
-          <div className="cloudinary-preview-modal" onClick={e => e.stopPropagation()}>
-            <button className="cloudinary-preview-close" onClick={() => setPreview(null)}>
+        <ManagerDialog onClose={() => setPreview(null)} className="cloudinary-preview-modal" label={`Vista previa de ${preview.public_id}`}>
+            <button type="button" className="cloudinary-preview-close" onClick={() => setPreview(null)} aria-label="Cerrar vista previa">
               <X size={18} />
             </button>
             <img src={preview.secure_url} alt={preview.public_id} />
@@ -670,8 +666,7 @@ const CloudinaryManager = () => {
                 Copiar URL
               </button>
             </div>
-          </div>
-        </div>
+        </ManagerDialog>
       )}
     </div>
   );

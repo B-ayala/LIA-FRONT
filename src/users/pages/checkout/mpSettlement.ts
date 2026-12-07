@@ -30,12 +30,14 @@ export const settlePurchasedCart = (lastOrder: LastOrder | null): void => {
  */
 export const RELEASE_UI_TIMEOUT_MS = 15_000;
 
+const RESOLVED_OUTCOMES: ReadonlySet<MpCancelOutcome> = new Set(['released', 'paid', 'not_found']);
+
 /**
- * Efectos locales del resultado de liberar una compra de MP: `released` y `paid` la dan por
- * resuelta (y `paid` además saca del carrito lo comprado); `held`/`error` la conservan para
- * volver a consultar más tarde.
+ * Efectos locales del resultado de liberar una compra de MP: `released`, `paid` y `not_found`
+ * la dan por resuelta (no hay nada más que consultar; `paid` además saca del carrito lo
+ * comprado); `held`/`error` la conservan para volver a consultar más tarde.
  */
 export const applyMpCancelOutcome = (outcome: MpCancelOutcome, lastOrder: LastOrder | null): void => {
   if (outcome === 'paid') settlePurchasedCart(lastOrder);
-  if (outcome === 'released' || outcome === 'paid') forgetMpPendingPurchase();
+  if (RESOLVED_OUTCOMES.has(outcome)) forgetMpPendingPurchase();
 };

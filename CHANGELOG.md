@@ -5,6 +5,30 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 
 ## [Unreleased]
 
+### Fixed (auditoría juez 2026-12-05)
+- N-001: al volver de Mercado Pago sin pagar se piden liberar las ventas guardadas en la pestaña y la referencia de la compra por separado; si el servidor no encuentra la reserva, la pantalla ya no dice que la liberó.
+- N-005/N-007: el detalle y el carrito respetan el tope de 20 unidades por producto (mensaje visible al llegar); un producto con stock vacío se toma como sin stock.
+- N-008: un producto que dejó de estar disponible durante el checkout muestra el aviso de stock en vez de un error genérico.
+- N-015: tildes y voseo en mensajes de compra, ingreso, validación y detalle de producto.
+- N-016: "Mis compras" muestra "Mostrando X de Y" y "Ver compras anteriores" en vez de cortar en 200 en silencio; Admin → Ventas filtra el stock con un join en vez de cortar en 500 productos.
+- N-018: reordenar las opciones de las cards es atómico (y si falla vuelve al orden anterior).
+- S-001: si el servicio de ingreso no responde, se muestra "No pudimos conectarnos para iniciar tu sesión. Probá de nuevo en unos segundos." en vez de un error de credenciales.
+- Panel: el botón ☰ del menú lateral (pantallas angostas) tiene nombre accesible ("Abrir/Cerrar menú del panel") y `aria-expanded`.
+- Carrito: cerrado ya no queda en el árbol de accesibilidad (un lector de pantalla anunciaba un diálogo "Carrito" invisible); "Tu carrito está vacío" con tildes.
+- Catálogo (desktop): los botones "Talle" y "Color" se anuncian con lo elegido ("Talle, 1 seleccionado"); el panel ya no repite el grupo "Talle" dentro de otro igual; desplegables, chips y "Ordenar por" miden 44 px de alto (tablets táctiles).
+
+### Added (auditoría juez 2026-12-05)
+- N-002: el formulario de contacto envía por la API del backend con captcha; nueva sección del panel **Mensajes** (`/admin/mensajes`) para leerlos.
+- N-003: el formulario de arrepentimiento pide captcha (Turnstile).
+- N-004: si los Términos cambiaron desde la última aceptación, el checkout pide revisarlos y aceptarlos antes de pagar.
+- N-009: modales accesibles con teclado (`useDialogA11y`): `role="dialog"`, `aria-modal`, foco atrapado, Escape cierra y el foco vuelve al botón que lo abrió. Aplica al modal de variantes por unidad, al selector de Cloudinary, al administrador de imágenes y a los diálogos de categorías; los "✕" tienen nombre accesible.
+- N-019: `/sitemap.xml` dinámico y metadatos por producto para buscadores y vistas previas al compartir (funciones de Vercel en `api/`); "Producto no disponible" lleva `noindex`.
+
+### Changed (auditoría juez 2026-12-05)
+- N-013: se quitaron ~13 MB de imágenes sin usar de `src/assets`; el logo se sirve como webp redimensionado.
+- S-007: `npm audit fix` (sin cambios de versión mayor); `npm audit` queda en 0.
+- E2E: specs puestas al día con la UI actual (desplegables de filtros, reintentos automáticos de la primera carga, regla de publicación, re-aceptación de Términos, carrusel con `LiaLoader`); helper `skipBrandSplash` para que la pantalla de marca no tape la página; `stress-loading` se saltea con motivo si el backend local no responde.
+
 ### Added
 - Slide "péndulo" en el carrusel del home: ficha 3D con el logo (Three.js) que se balancea y revela preguntas a la izquierda y respuestas a la derecha; se puede arrastrar y soltar con mouse, touch o flechas del teclado. Quieto con "reducir movimiento" o sin WebGL. Requiere el script SQL `2026-12-01_add_carousel_pendulum_slides.sql`.
 - Panel → Carrusel: "Crear slide péndulo" con editor y vista previa en vivo (pares de pregunta/respuesta, logo, colores, tipografía, duración del balanceo, ángulo y amortiguación).

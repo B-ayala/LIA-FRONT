@@ -511,7 +511,7 @@ const AuthModalContent = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
 
   const handleResendEmail = async () => {
     if (!registerEmail.trim() || !isValidEmail(registerEmail)) {
-      setServerError('Por favor ingresa un correo electrónico válido');
+      setServerError('Ingresá un correo electrónico válido.');
       return;
     }
 
@@ -889,7 +889,7 @@ const AuthModalContent = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
               )}
               {emailErrorType === 'pending' && (
                 <Alert severity="error" icon={<FiAlertCircle size={18} />} sx={alertErrorSx}>
-                    <Box>Ese correo ya se encuentra registrado. Si todavia no confirmaste la cuenta, revisa tu bandeja de entrada (o spam).</Box>
+                    <Box>Ese correo ya se encuentra registrado. Si todavía no confirmaste la cuenta, revisá tu bandeja de entrada (o spam).</Box>
                   <TurnstileWidget {...resendCaptcha.widgetProps} />
                   <Button
                     type="button"

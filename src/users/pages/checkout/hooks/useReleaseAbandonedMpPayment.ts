@@ -4,7 +4,7 @@ import { isPurchaseOwnedBy, readPendingMpPurchase, type PendingMpPurchase } from
 import { applyMpCancelOutcome, RELEASE_UI_TIMEOUT_MS } from '../mpSettlement';
 import { usePageRestore } from './usePageRestore';
 
-export type ReleaseStatus = 'idle' | 'releasing' | 'released' | 'held' | 'paid' | 'error';
+export type ReleaseStatus = 'idle' | 'releasing' | 'released' | 'held' | 'paid' | 'not_found' | 'error';
 
 interface ReleaseState {
   status: ReleaseStatus;
@@ -58,7 +58,7 @@ export const useReleaseAbandonedMpPayment = (userEmail: string): AbandonedMpRele
       setState((current) => ({ ...current, ...next }));
     };
     const timer = window.setTimeout(() => finish({ status: 'error', expired: false }), RELEASE_UI_TIMEOUT_MS);
-    void cancelMpOrders(purchase.orderIds).then((outcome) => {
+    void cancelMpOrders({ orderIds: purchase.orderIds }).then((outcome) => {
       window.clearTimeout(timer);
       if (active) finish(settleOutcome(outcome, purchase));
     });

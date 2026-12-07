@@ -13,7 +13,8 @@ export type CheckoutStockErrorCode =
   | 'SIZE_OUT_OF_STOCK'
   | 'SIZE_UNAVAILABLE'
   | 'SIZE_REQUIRED'
-  | 'INVALID_VARIANT';
+  | 'INVALID_VARIANT'
+  | 'PRODUCT_UNAVAILABLE';
 
 const STOCK_ERROR_CODES: ReadonlySet<string> = new Set<CheckoutStockErrorCode>([
   'OUT_OF_STOCK',
@@ -21,6 +22,8 @@ const STOCK_ERROR_CODES: ReadonlySet<string> = new Set<CheckoutStockErrorCode>([
   'SIZE_UNAVAILABLE',
   'SIZE_REQUIRED',
   'INVALID_VARIANT',
+  // El producto se despublicó o quedó sin precio: se marca la línea igual que un problema de stock.
+  'PRODUCT_UNAVAILABLE',
 ]);
 
 /** Problema de stock/talle de una línea concreta del pedido (contrato C2 del backend). */
@@ -67,9 +70,9 @@ interface OrderErrorBody {
 const asOptionalString = (value: unknown): string | undefined =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
 
-export const INVALID_PRODUCT_PRICE_MESSAGE = 'Este producto no esta disponible para la compra porque no tiene un precio valido asignado.';
+export const INVALID_PRODUCT_PRICE_MESSAGE = 'Este producto no está disponible para la compra porque no tiene un precio válido asignado.';
 
-const INVALID_PRODUCT_DATA_MESSAGE = 'No se pudo procesar la compra porque los datos del producto son invalidos.';
+const INVALID_PRODUCT_DATA_MESSAGE = 'No se pudo procesar la compra porque los datos del producto no son válidos.';
 
 export interface OrderLineItemPayload {
   productId: string;
@@ -97,7 +100,7 @@ const validateOrderItemPayload = (item: OrderLineItemPayload): string | null => 
   }
 
   if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
-    return 'No se pudo procesar la compra porque la cantidad seleccionada es invalida.';
+    return 'No se pudo procesar la compra porque la cantidad seleccionada no es válida.';
   }
 
   if (!Number.isFinite(item.unitPrice) || item.unitPrice <= 0) {
@@ -105,7 +108,7 @@ const validateOrderItemPayload = (item: OrderLineItemPayload): string | null => 
   }
 
   if (!Number.isFinite(item.totalPrice) || item.totalPrice <= 0) {
-    return 'No se pudo procesar la compra porque el total calculado es invalido.';
+    return 'No se pudo procesar la compra porque el total calculado no es válido.';
   }
 
   return null;
@@ -125,7 +128,7 @@ const validateOrderPayload = (payload: CreateOrderPayload): string | null => {
   }
 
   if (!Number.isFinite(payload.totalPrice) || payload.totalPrice <= 0) {
-    return 'No se pudo procesar la compra porque el total final es invalido.';
+    return 'No se pudo procesar la compra porque el total final no es válido.';
   }
 
   return null;
@@ -139,7 +142,7 @@ const jsonHeaders = (idempotencyKey?: string): Record<string, string> => ({
 
 const normalizeOrderErrorMessage = (message?: string): string => {
   if (!message) {
-    return 'No se pudo conectar con el sistema de pagos. Intenta de nuevo o elegi transferencia.';
+    return 'No se pudo conectar con el sistema de pagos. Intentá de nuevo o elegí transferencia.';
   }
 
   if (message.includes('unitPrice') || message.includes('totalPrice')) {
@@ -285,33 +288,58 @@ export interface Purchase {
  * avisado (aún pendientes de verificación, o canceladas/expiradas por el admin; ver `payment_status`).
  * Usa el backend para bypassear RLS de Supabase.
  */
-export const getUserPurchases = async (email: string, signal?: AbortSignal): Promise<Purchase[]> => {
-  const res = await apiFetch(`${API_BASE_URL}/orders/user?email=${encodeURIComponent(email)}`, { signal });
+export const PURCHASES_PAGE_SIZE = 50;
+
+export interface PurchasesPage {
+  rows: Purchase[];
+  total: number;
+}
+
+export const getUserPurchases = async (
+  email: string,
+  signal?: AbortSignal,
+  page: { limit?: number; offset?: number } = {},
+): Promise<PurchasesPage> => {
+  const params = new URLSearchParams({
+    email,
+    limit: String(page.limit ?? PURCHASES_PAGE_SIZE),
+    offset: String(page.offset ?? 0),
+  });
+  const res = await apiFetch(`${API_BASE_URL}/orders/user?${params.toString()}`, { signal });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error((err as { message?: string }).message ?? 'Error al cargar tus compras.');
   }
   const data = await res.json();
-  return (data.orders ?? []) as Purchase[];
+  const rows = (data.orders ?? []) as Purchase[];
+  return { rows, total: typeof data.total === 'number' ? data.total : rows.length };
 };
 
-export type MpCancelOutcome = 'released' | 'held' | 'paid' | 'error';
+export type MpCancelOutcome = 'released' | 'held' | 'paid' | 'not_found' | 'error';
 
-const MP_CANCEL_OUTCOMES: ReadonlySet<string> = new Set(['released', 'held', 'paid']);
+const MP_CANCEL_OUTCOMES: ReadonlySet<string> = new Set(['released', 'held', 'paid', 'not_found']);
+
+export interface MpCancelRequest {
+  /** Ids de venta guardados al redirigir a MP (sessionStorage de esta pestaña). */
+  orderIds: string[];
+  /** `external_reference` que MP devuelve en la URL: el uuid de la compra, no ids de venta. */
+  purchaseRef?: string | null;
+}
 
 /**
  * Pide liberar la reserva de una compra de Mercado Pago (todas sus órdenes en un solo
  * request). El backend decide contra MP: `released` (stock devuelto o ya estaba liberada),
- * `held` (hay un pago en curso o MP no respondió: no se cancela) o `paid` (ya se acreditó).
+ * `held` (hay un pago en curso o MP no respondió: no se cancela), `paid` (ya se acreditó) o
+ * `not_found` (no hay ventas con esos datos: nunca se informa una liberación que no ocurrió).
  * `error` = no sabemos qué pasó (red, timeout, 4xx/5xx): el caller lo muestra y permite reintentar.
  */
-export const cancelMpOrders = async (orderIds: string[]): Promise<MpCancelOutcome> => {
-  if (orderIds.length === 0) return 'released';
+export const cancelMpOrders = async ({ orderIds, purchaseRef = null }: MpCancelRequest): Promise<MpCancelOutcome> => {
+  if (orderIds.length === 0 && !purchaseRef) return 'not_found';
   try {
     const res = await apiFetch(`${API_BASE_URL}/orders/mp-cancel`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderIds }),
+      body: JSON.stringify(purchaseRef ? { orderIds, purchaseRef } : { orderIds }),
       signal: timeoutSignal(ORDER_ACTION_TIMEOUT_MS),
     });
     if (!res.ok) return 'error';

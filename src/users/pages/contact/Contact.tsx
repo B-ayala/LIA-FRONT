@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { FiMail, FiMapPin } from 'react-icons/fi';
 import { FaWhatsapp, FaTiktok, FaFacebook } from 'react-icons/fa';
-import { supabase } from '../../../config/supabaseClient';
 import Modal from '../../../components/common/Modal/Modal';
 import SEO from '../../../components/common/SEO/SEO';
 import type { FooterInfo } from '../../../admin/store/adminStore';
@@ -12,6 +11,9 @@ const FOOTER_KEYS = ['footer'] as const;
 import { withTimeout } from '../../../utils/withTimeout';
 import LiaLoader from '../../../components/common/LiaLoader/LiaLoader';
 import DataProtectionNotice from '../../../components/common/DataProtectionNotice/DataProtectionNotice';
+import TurnstileWidget from '../../../components/common/Turnstile/TurnstileWidget';
+import { useCaptcha, CAPTCHA_REQUIRED_MESSAGE } from '../../../hooks/useCaptcha';
+import { sendContactMessage } from '../../../services/contactService';
 import { useShippingInfo } from '../../../hooks/useShippingInfo';
 import './Contact.css';
 
@@ -44,6 +46,7 @@ const Contact = () => {
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [submitError, setSubmitError] = useState<string>('');
 
+  const captcha = useCaptcha();
   const refreshTick = useSiteContentRefresh(FOOTER_KEYS);
 
   // Cargar datos del footer desde Supabase
@@ -57,8 +60,8 @@ const Contact = () => {
         if (!cancelled && data) {
           setFooterInfo(data);
         }
-      } catch (err) {
-        console.error('Error loading footer info:', err);
+      } catch {
+        // Sin footer la página igual ofrece el formulario; los datos de contacto quedan ocultos.
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -87,7 +90,12 @@ const Contact = () => {
     e.preventDefault();
 
     if (!formData.name || !formData.email || !formData.subject || !formData.message) {
-      setSubmitError('Por favor completa todos los campos');
+      setSubmitError('Completá todos los campos.');
+      setSubmitStatus('error');
+      return;
+    }
+    if (captcha.isCaptchaMissing) {
+      setSubmitError(CAPTCHA_REQUIRED_MESSAGE);
       setSubmitStatus('error');
       return;
     }
@@ -97,21 +105,13 @@ const Contact = () => {
     setSubmitError('');
 
     try {
-      const { error } = await supabase
-        .from('contact_messages')
-        .insert([
-          {
-            name: formData.name,
-            email: formData.email,
-            subject: formData.subject,
-            message: formData.message,
-            created_at: new Date().toISOString()
-          }
-        ]);
-
-      if (error) {
-        throw error;
-      }
+      await sendContactMessage({
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        subject: formData.subject,
+        message: formData.message.trim(),
+        captchaToken: captcha.captchaToken,
+      });
 
       setSubmitStatus('success');
       setFormData({ name: '', email: '', subject: '', message: '' });
@@ -122,11 +122,14 @@ const Contact = () => {
         setSubmitStatus('idle');
       }, 2000);
     } catch (err) {
-      console.error('Error sending message:', err);
-      setSubmitError('No pudimos enviar el mensaje. Por favor, intentá nuevamente.');
+      setSubmitError(err instanceof Error && !(err instanceof TypeError)
+        ? err.message
+        : 'No pudimos enviar el mensaje. Revisá tu conexión e intentá de nuevo.');
       setSubmitStatus('error');
     } finally {
       setIsSubmitting(false);
+      // El token de Turnstile es de un solo uso.
+      captcha.resetCaptcha();
     }
   };
 
@@ -339,6 +342,8 @@ const Contact = () => {
                 </div>
 
                 <DataProtectionNotice />
+
+                <TurnstileWidget {...captcha.widgetProps} />
 
                 <button
                   type="submit"

@@ -58,11 +58,14 @@ const ProductCardOptionsManager = () => {
 
     const handleReorder = async (newOrder: ProductCardOption[]) => {
         const updated = newOrder.map((opt, index) => ({ ...opt, order: index + 1 }));
+        const previous = options;
         setOptions(updated);
         try {
             await reorderProductCardOptions(updated.map(opt => ({ id: opt.id, order: opt.order })));
         } catch {
-            setError('No se pudo guardar el nuevo orden.');
+            // El guardado es todo o nada: si falló, en la base quedó el orden anterior.
+            setOptions(previous);
+            setError('No se pudo guardar el nuevo orden. Reintentá.');
         }
     };
 

@@ -1,0 +1,57 @@
+.admin-contact-messages-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.contact-messages-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+}
+
+.contact-message-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.contact-message-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.contact-message-subject {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-ink);
+}
+
+.contact-message-from {
+    margin: 0.25rem 0 0;
+    font-size: 0.9rem;
+    color: var(--color-ink-muted);
+    overflow-wrap: anywhere;
+}
+
+.contact-message-date {
+    font-size: 0.8rem;
+    color: var(--color-ink-muted);
+}
+
+.contact-message-body {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--color-ink);
+}
+
+.contact-message-reply {
+    align-self: flex-start;
+    min-height: 44px;
+    text-decoration: none;
+}

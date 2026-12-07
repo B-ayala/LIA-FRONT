@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PackageX } from 'lucide-react';
-import logoImg from '../../../assets/img/logo.jpeg';
+// @ts-expect-error - vite-imagetools query param
+import logoImg from '../../../assets/img/logo.jpeg?w=160&format=webp&quality=80';
 import { fetchProductById, mapDbRowToProduct } from '../../../services/productService';
 import type { Product } from '../../../types/product';
 import SEO from '../../../components/common/SEO/SEO';
@@ -72,7 +73,7 @@ const ProductDetail = () => {
   if (notFound) {
     return (
       <div className="product-unavailable">
-        <SEO title="Producto no disponible" description="Este producto ya no está disponible en LIA." path={`/product/${id}`} />
+        <SEO title="Producto no disponible" description="Este producto ya no está disponible en LIA." path={`/product/${id}`} noIndex />
         <PackageX size={56} className="product-unavailable__icon" />
         <h2 className="product-unavailable__title">Producto no disponible</h2>
         <p className="product-unavailable__text">

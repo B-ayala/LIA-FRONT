@@ -6,7 +6,8 @@ import { Collapse, Divider } from '@mui/material';
 import { FiChevronDown, FiChevronUp, FiShoppingBag, FiArrowLeft } from 'react-icons/fi';
 import Modal from '../../../../components/common/Modal/Modal';
 import LiaLoader from '../../../../components/common/LiaLoader/LiaLoader';
-import { getUserPurchases, type Purchase } from '../../../../services/orderService';
+import { getUserPurchases, PURCHASES_PAGE_SIZE, type Purchase } from '../../../../services/orderService';
+import PrimaryPillButton from '../../../pages/checkout/components/PrimaryPillButton';
 import { fetchProductById, mapDbRowToProduct } from '../../../../services/productService';
 import type { Product } from '../../../../types/product';
 import { buildCloudinaryUrl } from '../../../../utils/cloudinary';
@@ -383,6 +384,9 @@ const PurchaseItem = ({ purchase, product, index, onOpenProduct }: PurchaseItemP
 
 const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalProps) => {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -429,7 +433,11 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
     setSelectedPurchase(null);
     setDetailProduct(null);
     getUserPurchases(email, controller.signal)
-      .then((data) => { if (!cancelled) setPurchases(data); })
+      .then((page) => {
+        if (cancelled) return;
+        setPurchases(page.rows);
+        setTotal(page.total);
+      })
       .catch(() => { if (!cancelled) setError('No se pudieron cargar tus compras. Intentá más tarde.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
@@ -454,9 +462,14 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
       // Sin timeout, un request colgado dejaría inFlight en true y frenaría el polling.
       const timeoutId = window.setTimeout(() => requestController.abort(), REFRESH_TIMEOUT_MS);
       getUserPurchases(email, requestController.signal)
-        .then((fresh) => {
+        .then(({ rows: fresh, total: freshTotal }) => {
           if (cancelled) return;
-          setPurchases(fresh);
+          // El refresco trae la primera página: las más viejas ya cargadas con "Ver más" se conservan.
+          setPurchases((current) => {
+            const freshIds = new Set(fresh.map((p) => p.id));
+            return [...fresh, ...current.filter((p) => !freshIds.has(p.id))];
+          });
+          setTotal(freshTotal);
           setError(null);
           setSelectedPurchase((current) => current && (fresh.find((p) => p.id === current.id) ?? current));
         })
@@ -477,6 +490,22 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [isOpen, email]);
+
+  const loadMore = () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    setLoadMoreError(false);
+    getUserPurchases(email, undefined, { limit: PURCHASES_PAGE_SIZE, offset: purchases.length })
+      .then((page) => {
+        setPurchases((current) => {
+          const known = new Set(current.map((p) => p.id));
+          return [...current, ...page.rows.filter((p) => !known.has(p.id))];
+        });
+        setTotal(page.total);
+      })
+      .catch(() => setLoadMoreError(true))
+      .finally(() => setLoadingMore(false));
+  };
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title={selectedPurchase ? 'Detalle de compra' : 'Mis compras'}>
@@ -529,7 +558,9 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
             {!loading && !error && purchases.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 <p style={{ margin: '0 0 0.5rem', fontSize: '0.85rem', color: '#999' }}>
-                  {purchases.length} {purchases.length === 1 ? 'compra' : 'compras'}
+                  {total > purchases.length
+                    ? `Mostrando ${purchases.length} de ${total} compras`
+                    : `${purchases.length} ${purchases.length === 1 ? 'compra' : 'compras'}`}
                 </p>
                 {purchases.map((p, index) => (
                   <PurchaseItem
@@ -540,6 +571,18 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
                     onOpenProduct={openPurchasedProduct}
                   />
                 ))}
+                {total > purchases.length && (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                    {loadMoreError && (
+                      <p role="alert" style={{ margin: 0, fontSize: '0.85rem', color: 'var(--color-danger)' }}>
+                        No pudimos cargar más compras. Reintentá.
+                      </p>
+                    )}
+                    <PrimaryPillButton variant="secondary" onClick={loadMore} loading={loadingMore}>
+                      {loadingMore ? 'Cargando…' : 'Ver compras anteriores'}
+                    </PrimaryPillButton>
+                  </div>
+                )}
               </div>
             )}
           </>

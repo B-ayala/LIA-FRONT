@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState, type CSSProperties } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { buildPendulumLogoUrl, type PendulumDesign } from '../../../utils/carouselPendulum';
-import defaultLogo from '../../../assets/img/logo.jpeg';
+// @ts-expect-error - vite-imagetools query param (512 px: se usa como textura de la ficha 3D)
+import defaultLogo from '../../../assets/img/logo.jpeg?w=512&format=webp&quality=85';
 import { usePendulumEngine } from './usePendulumEngine';
 import './PendulumSlide.css';
 

@@ -336,7 +336,7 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
      - **Liberación de la compra MP anterior** (`useReleaseAbandonedMpPayment`, en `CheckoutSession`):
        si al montar `/checkout` (o al restaurarlo desde bfcache, evento `pageshow` con `persisted`)
        hay una compra guardada del mismo usuario, se llama `cancelMpOrders` →
-       `POST /orders/mp-cancel { orderIds }` y se ESPERA el `outcome`. Estados: `releasing` (pago
+       `POST /orders/mp-cancel { orderIds }` y se ESPERA el `outcome` (`not_found` se trata como liberada). Estados: `releasing` (pago
        bloqueado, "Liberando tu reserva anterior…", tope de 15 s) → `released` (se olvida la compra;
        banner "Se venció el tiempo para pagar…" solo si además había vencido el plazo), `held` (pago
        en curso: aviso + pago bloqueado + "Verificar de nuevo"), `paid` (aviso "¡Tu pago ya fue
@@ -369,7 +369,9 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
    API de MP); si falla, "Recibimos tu pago y lo estamos verificando". `pending` → "Pago en proceso"
    con acceso a Mis compras. En ambos se quitan del carrito SOLO los productos de `mp_last_order`
    (si la compra es del usuario actual); sin ese detalle (recarga) el carrito no se toca. `failure`
-   → `POST /orders/mp-cancel` esperando el `outcome` (`held`/`paid` cambian el mensaje; `error`
+   → `POST /orders/mp-cancel { orderIds, purchaseRef }` (ids guardados en la pestaña + la
+   `external_reference` de la URL como `purchaseRef`) esperando el `outcome` (`held`/`paid` cambian
+   el mensaje; `not_found` dice que no había una reserva activa, nunca que la liberó; `error`
    ofrece "Reintentar").
 5. El carrito se sincroniza entre pestañas (`useCartTabSync`, montado en `App`): evento `storage`
    sobre la key `damiana-bella-cart` → `useCartStore.persist.rehydrate()` (sin eco entre pestañas).
@@ -583,7 +585,7 @@ Tablas que el frontend toca directamente con la `anon key`:
 | `carousel_images` | read/write | filtrable por `device_type` (`desktop`/`mobile`), `is_active`, `order`. `kind` = `image` (usa `url`) o `banner` (usa `design` jsonb, `url` = `''`). `navbar_color` (hex o NULL) = color del menú sobre ese slide. |
 | `site_content` | read/write/delete | clave-valor (`key`/`value` JSON) para about, footer, banner, temas. Requiere UNIQUE en `key`. |
 | `ventas` | solo lectura (panel admin) | las altas van por el backend (RLS bloquea el insert con anon key — BUG-001); también la escribe el backend (MP, stock, despachos). Campos: `buyer_*`, `product_*`, `quantity`, `unit_price`, `total_price`, `units_config`, `payment_method`, `payment_status`, `shipping_method`, `dispatch_status`. |
-| `contact_messages` | insert | mensajes del formulario de contacto. |
+| `contact_messages` | — | ya no se usa desde el front: el formulario de contacto envía por `POST /api/contact` (con captcha) y el panel lee con `GET /api/contact` (`contactService.ts`, Panel → Mensajes). |
 
 > `profiles` (roles/usuarios) y la escritura sensible de `productos`/`ventas` se manejan
 > **desde el backend** con la `service_role` key, no desde el front.
@@ -614,7 +616,7 @@ Tablas que el frontend toca directamente con la `anon key`:
   dependencia** en `package.json`; su uso real es parcial/ausente. Verificar antes de asumirlo.
 - Carpeta `producDetail/` con typo (sin `t`); es el nombre real del directorio, respetarlo en imports.
 - `fetchAllProducts` está `@deprecated` → usar `fetchProducts(false)`.
-- `cancelMpOrders` nunca lanza: devuelve `'released' | 'held' | 'paid' | 'error'` (red, timeout o
+- `cancelMpOrders` nunca lanza: devuelve `'released' | 'held' | 'paid' | 'not_found' | 'error'` (red, timeout o
   4xx/5xx = `'error'`, que la UI muestra con "Reintentar"). `createOrder`/`createMpPreference`, en
   cambio, **sí lanzan** (`CheckoutStockError` para errores de stock con `productId`).
 - No existe un sistema global de toasts/confirm: el admin de Ventas usa `ConfirmationModal`

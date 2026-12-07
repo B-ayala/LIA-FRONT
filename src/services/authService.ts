@@ -110,6 +110,8 @@ export const register = async (payload: RegisterPayload): Promise<RegisterResult
 };
 
 // ─── Login ───
+const AUTH_UNAVAILABLE_MESSAGE = 'No pudimos conectarnos para iniciar tu sesión. Probá de nuevo en unos segundos.';
+
 const friendlyLoginError = (status: number, body: AuthErrorBody | null): CodedError => {
   if (body?.code === 'EMAIL_NOT_CONFIRMED') {
     return codedError(
@@ -122,6 +124,8 @@ const friendlyLoginError = (status: number, body: AuthErrorBody | null): CodedEr
   }
   if (body?.code === 'CAPTCHA_FAILED') return codedError(body.message ?? GENERIC_LOGIN_ERROR, 'CAPTCHA_FAILED');
   if (status === HTTP_UNAUTHORIZED) return codedError(INVALID_CREDENTIALS_MESSAGE, 'INVALID_CREDENTIALS');
+  // 503: Supabase Auth no respondió o limitó al backend. No es la contraseña: se puede reintentar.
+  if (body?.code === 'AUTH_UNAVAILABLE') return codedError(AUTH_UNAVAILABLE_MESSAGE, 'AUTH_UNAVAILABLE');
   return codedError(GENERIC_LOGIN_ERROR, 'AUTH_ERROR');
 };
 

@@ -42,6 +42,16 @@ async function blockApi(page: Page) {
   await page.route('**/api/**', (route) => route.abort('failed'));
 }
 
+// Las pruebas con productos reales necesitan el backend local (catálogo por /api/products/catalog).
+const BACKEND_HEALTH_URL = process.env.E2E_BACKEND_HEALTH_URL ?? 'http://localhost:3000/health';
+const BACKEND_REQUIRED = 'Requiere el backend local corriendo (catálogo real); sin él no hay productos que mostrar.';
+
+/** Saltea el test (con motivo visible en el reporte) si el backend local no responde. */
+async function requireBackend(page: Page) {
+  const up = await page.request.get(BACKEND_HEALTH_URL, { timeout: 3000 }).then((r) => r.ok(), () => false);
+  test.skip(!up, BACKEND_REQUIRED);
+}
+
 /** Elimina todos los interceptores activos de la página */
 async function restoreApi(page: Page) {
   await page.unroute('**supabase.co/**');
@@ -58,12 +68,12 @@ test.describe('Carrusel — loading state', () => {
 
     const skeleton = page.locator('.carousel--skeleton');
     await expect(skeleton).toBeVisible({ timeout: 3000 });
-    expect(await skeleton.getAttribute('role')).toBe('status');
-    expect(await skeleton.getAttribute('aria-label')).toContain('Cargando');
-
-    // Logo visible dentro del skeleton
-    const logo = skeleton.locator('img.carousel-skeleton__logo');
-    await expect(logo).toBeVisible();
+    // El skeleton del carrusel es el LiaLoader de marca: la región en vivo es el loader interno.
+    // Se busca por atributo: mientras corre el splash de marca el resto de la página está oculta al árbol de accesibilidad.
+    const loader = skeleton.locator('[role="status"]');
+    // Mismo texto que CAROUSEL_LOADING_LABEL (CarouselSlideImages.tsx).
+    await expect(loader).toHaveAttribute('aria-label', 'Preparando la mejor moda para vos');
+    await expect(skeleton.locator('.lia-loader__mark')).toBeVisible();
   });
 
   test('ST-002 | Skeleton desaparece y carrusel se muestra al cargar', async ({ page }) => {
@@ -74,9 +84,9 @@ test.describe('Carrusel — loading state', () => {
 
     // Carrusel real visible
     await expect(page.locator('.carousel')).toBeVisible();
-    // Tiene al menos una imagen
-    const img = page.locator('.carousel-image').first();
-    await expect(img).toBeVisible();
+    // Muestra un slide: de imágenes, banner diseñado o péndulo 3D (según lo cargado en el panel).
+    const slide = page.locator('.carousel').locator('.carousel-image, .banner-canvas__bg-image, .pendulum-text').first();
+    await expect(slide).toBeVisible();
   });
 
   test('ST-003 | Skeleton persiste varios segundos con API muy lenta', async ({ page }) => {
@@ -114,6 +124,7 @@ test.describe('Products — loading state', () => {
   });
 
   test('ST-005 | Skeletons se reemplazan por productos reales al cargar', async ({ page }) => {
+    await requireBackend(page);
     await page.goto('/products');
 
     // Esperar que desaparezcan los skeletons
@@ -125,6 +136,7 @@ test.describe('Products — loading state', () => {
   });
 
   test('ST-006 | Estado vacío se muestra cuando la categoría no tiene productos', async ({ page }) => {
+    await requireBackend(page);
     await page.goto('/products?category=CategoriaQueNoExiste');
     await expect(page.locator('.product-card-skeleton').first()).toBeHidden({ timeout: 15000 });
 
@@ -163,6 +175,7 @@ test.describe('ProductDetail — loading state', () => {
   }
 
   test('ST-008 | Skeleton de detalle aparece cuando la API tarda', async ({ page }) => {
+    await requireBackend(page);
     // Obtener un ID sin delay
     const productId = await getFirstProductId(page);
 
@@ -180,6 +193,7 @@ test.describe('ProductDetail — loading state', () => {
   });
 
   test('ST-009 | Skeleton de detalle se reemplaza por contenido real', async ({ page }) => {
+    await requireBackend(page);
     const productId = await getFirstProductId(page);
 
     await page.goto(`/product/${productId}`);
@@ -239,6 +253,7 @@ test.describe('Navegación rápida — no broken loading states', () => {
   });
 
   test('ST-012 | Skeleton correcto al volver a /products desde /product/:id', async ({ page }) => {
+    await requireBackend(page);
     await page.goto('/products');
     await expect(page.locator('.product-card-skeleton').first()).toBeHidden({ timeout: 15000 });
 
@@ -309,6 +324,7 @@ test.describe('Red offline — error states', () => {
   });
 
   test('ST-015 | Reconexión en /products → carga correctamente después de API bloqueada', async ({ page }) => {
+    await requireBackend(page);
     // Cargar normal primero
     await page.goto('/products');
     await expect(page.locator('.product-card-skeleton').first()).toBeHidden({ timeout: 15000 });
@@ -344,6 +360,7 @@ test.describe('Rendimiento visual de loading', () => {
   });
 
   test('ST-017 | Skeleton de detalle aparece < 500ms al navegar directo por URL', async ({ page }) => {
+    await requireBackend(page);
     // Conseguir un ID primero sin throttle
     await page.goto('/products');
     await expect(page.locator('.product-card-skeleton').first()).toBeHidden({ timeout: 15000 });
@@ -362,13 +379,14 @@ test.describe('Rendimiento visual de loading', () => {
     expect(elapsed).toBeLessThan(2000);
   });
 
-  test('ST-018 | Logo LIA visible en skeleton del carrusel (branding)', async ({ page }) => {
+  test('ST-018 | Loader de marca visible en skeleton del carrusel (branding)', async ({ page }) => {
     await slowDownApi(page, API_DELAY_SLOW);
     await page.goto('/');
-    await expect(page.locator('.carousel-skeleton__logo')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.carousel--skeleton .lia-loader__mark')).toBeVisible({ timeout: 5000 });
   });
 
   test('ST-018b | Logo LIA visible en skeleton del detalle de producto', async ({ page }) => {
+    await requireBackend(page);
     // Paso 1: obtener URL de producto sin delay
     await page.goto('/products');
     await expect(page.locator('.product-card-skeleton').first()).toBeHidden({ timeout: 15000 });

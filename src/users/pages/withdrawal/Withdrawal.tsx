@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Copy, AlertCircle } from 'lucide-react';
 import SEO from '../../../components/common/SEO/SEO';
 import DataProtectionNotice from '../../../components/common/DataProtectionNotice/DataProtectionNotice';
+import TurnstileWidget from '../../../components/common/Turnstile/TurnstileWidget';
+import { useCaptcha, CAPTCHA_REQUIRED_MESSAGE } from '../../../hooks/useCaptcha';
 import { useAuthStore } from '../../../store/authStore';
 import { createWithdrawal, type WithdrawalReceipt } from '../../../services/withdrawalService';
 import {
@@ -86,6 +88,7 @@ const Withdrawal = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [receipt, setReceipt] = useState<WithdrawalReceipt | null>(null);
+  const captcha = useCaptcha();
   const prefilled = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -132,15 +135,21 @@ const Withdrawal = () => {
       document.getElementById(fieldId(Object.keys(formErrors)[0] as WithdrawalField))?.focus();
       return;
     }
+    if (captcha.isCaptchaMissing) {
+      setSubmitError(CAPTCHA_REQUIRED_MESSAGE);
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError('');
     try {
-      setReceipt(await createWithdrawal(toWithdrawalPayload(values)));
+      setReceipt(await createWithdrawal({ ...toWithdrawalPayload(values), captchaToken: captcha.captchaToken }));
     } catch (error) {
       setSubmitError(error instanceof TypeError ? NETWORK_ERROR_MESSAGE : (error as Error).message || NETWORK_ERROR_MESSAGE);
     } finally {
       setSubmitting(false);
+      // El token de Turnstile es de un solo uso: cada intento necesita uno nuevo.
+      captcha.resetCaptcha();
     }
   };
 
@@ -232,6 +241,8 @@ const Withdrawal = () => {
           </Field>
 
           <DataProtectionNotice />
+
+          <TurnstileWidget {...captcha.widgetProps} />
 
           <button type="submit" className="withdrawal-primary-btn" disabled={submitting} aria-busy={submitting}>
             {submitting ? 'Enviando…' : 'Solicitar arrepentimiento'}

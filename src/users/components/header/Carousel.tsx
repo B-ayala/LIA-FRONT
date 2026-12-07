@@ -14,7 +14,8 @@ import BannerCanvas from '../../../components/common/BannerCanvas/BannerCanvas';
 import PendulumSlide from '../../../components/common/PendulumSlide/PendulumSlide';
 import { pendulumImageUrls, pendulumSlideDurationMs, type PendulumDesign } from '../../../utils/carouselPendulum';
 import CarouselSlideImages, { CAROUSEL_LOADING_LABEL } from './CarouselSlideImages';
-import logoImg from '../../../assets/img/logo.jpeg';
+// @ts-expect-error - vite-imagetools query param
+import logoImg from '../../../assets/img/logo.jpeg?w=200&format=webp&quality=80';
 import './Carousel.css';
 
 // `navbarColor` es el del primer elemento del slide: en un collage el menú

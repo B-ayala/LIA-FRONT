@@ -823,7 +823,11 @@ export const deleteProductCardOptionDb = async (id: string): Promise<void> => {
   productCardOptionsCache.invalidate();
 };
 
-export const reorderProductCardOptions = async (options: { id: string; order: number }[]): Promise<void> => {
+// PostgREST: la función no existe (todavía no se aplicó el script SQL 2026-12-05_reorder_product_card_options_rpc).
+const RPC_NOT_FOUND_CODE = 'PGRST202';
+
+/** Método anterior (un UPDATE por opción): solo como respaldo mientras falte la función. */
+const reorderOneByOne = async (options: { id: string; order: number }[]): Promise<void> => {
   const results = await Promise.all(
     options.map(opt =>
       supabase.from('product_card_options').update({ order: opt.order }).eq('id', opt.id)
@@ -831,6 +835,17 @@ export const reorderProductCardOptions = async (options: { id: string; order: nu
   );
   const failed = results.find((r) => r.error);
   if (failed?.error) throw failed.error;
-  productCardOptionsCache.invalidate();
+};
+
+/** Guarda el orden nuevo en una sola sentencia: o se guardan todas las posiciones o ninguna. */
+export const reorderProductCardOptions = async (options: { id: string; order: number }[]): Promise<void> => {
+  try {
+    const { error } = await supabase.rpc('reorder_product_card_options', { p_items: options });
+    if (error?.code === RPC_NOT_FOUND_CODE) await reorderOneByOne(options);
+    else if (error) throw error;
+  } finally {
+    // Aun si falló, lo que haya en la base es la verdad: la próxima lectura no usa la caché vieja.
+    productCardOptionsCache.invalidate();
+  }
 };
 

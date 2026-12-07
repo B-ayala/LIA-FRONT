@@ -2808,3 +2808,50 @@ ID: TC-PEND-28 — Caso: péndulo guardado antes de existir "Tiempo en pantalla"
 |---|---|---|---|---|---|---|
 | Carrusel público | 01-04, 12, 25, 26 | 11, 23, 24 | 06 | 07 | 05, 09, 10 | 08, 21 |
 | Panel / editor | 14, 17, 19, 20 | 15, 16, 22, 27, 28 | 18 | — | — | 21 |
+
+## Casos — Auditoría juez (2026-12-05)
+
+Alcance: correcciones del front de N-001 a N-019 (salvo N-006, el costo del correo, que queda fuera) y S-001/S-007. Pre-condición: backend con los cambios del mismo día. Los "ok" son con Playwright en Chromium y backend/Supabase simulados con `page.route()`; falta repetirlos con el backend real y los scripts SQL aplicados.
+
+ID: TC-JUEZ-01 — Caso: volver de MP con pago rechazado y la compra guardada en la pestaña. Tipo: happy. Esperado: `mp-cancel` recibe `{ orderIds: <ids guardados>, purchaseRef: <external_reference> }`, se limpia la pestaña y se informa que se liberó la reserva. Resultado: ok 2026-12-05 (e2e/mp-result-cancel.spec.ts, simulado).
+ID: TC-JUEZ-02 — Caso: volver de MP rechazado en otra pestaña (nada guardado). Tipo: edge. Esperado: se pide liberar solo por `purchaseRef`. Resultado: ok 2026-12-05 (simulado).
+ID: TC-JUEZ-03 — Caso: el backend responde `not_found`. Tipo: failure. Esperado: "no encontramos una reserva activa", sin decir que se liberó ni ofrecer reintentar. Resultado: ok 2026-12-05 (simulado).
+ID: TC-JUEZ-04 — Caso: login con Supabase Auth caído (503 `AUTH_UNAVAILABLE`). Tipo: failure. Esperado: "No pudimos conectarnos para iniciar tu sesión…", no "credenciales incorrectas". Resultado: no probado en navegador (cubierto en tests del back).
+ID: TC-JUEZ-05 — Caso: enviar el formulario de contacto con captcha resuelto. Tipo: happy. Esperado: mensaje de éxito; el mensaje aparece en Panel → Mensajes. Resultado: no probado (requiere backend real y `TURNSTILE_SECRET_KEY`).
+ID: TC-JUEZ-06 — Caso: contacto sin resolver el captcha o con el backend caído. Tipo: failure. Esperado: el botón no envía / mensaje humano de error, sin perder lo escrito. Resultado: no probado.
+ID: TC-JUEZ-07 — Caso: Panel → Mensajes con 0 mensajes, con varios y con error de red. Tipo: edge/failure. Esperado: estado vacío, lista paginada y error con reintentar. Resultado: no probado.
+ID: TC-JUEZ-08 — Caso: arrepentimiento con captcha. Tipo: security. Esperado: sin captcha no se envía; con captcha se genera el código. Resultado: no probado (requiere backend real).
+ID: TC-JUEZ-09 — Caso: checkout de una cuenta que aceptó una versión vieja de los Términos. Tipo: happy. Esperado: aviso "Revisar y aceptar", modal con los Términos; al aceptar se habilita el pago. Resultado: no probado en navegador.
+ID: TC-JUEZ-10 — Caso: cerrar el modal de Términos sin aceptar. Tipo: edge. Esperado: el pago queda bloqueado con el mensaje y se puede reabrir el modal. Resultado: no probado.
+ID: TC-JUEZ-11 — Caso: detalle de producto con stock 50: subir la cantidad hasta el tope. Tipo: edge. Esperado: se detiene en 20 con "Podés llevar hasta 20 unidades de un mismo producto por compra.". Resultado: no probado en navegador.
+ID: TC-JUEZ-12 — Caso: producto con `stock` vacío (null). Tipo: edge. Esperado: se muestra sin stock y no se puede comprar. Resultado: no probado.
+ID: TC-JUEZ-13 — Caso: producto que se desactiva mientras está en el checkout. Tipo: failure. Esperado: aviso de stock (`PRODUCT_UNAVAILABLE`), no error genérico. Resultado: no probado.
+ID: TC-JUEZ-14 — Caso: "Mis compras" con más de 50 compras. Tipo: edge. Esperado: "Mostrando 50 de N" y "Ver compras anteriores" trae las siguientes sin duplicar. Resultado: no probado.
+ID: TC-JUEZ-15 — Caso: reordenar opciones de las cards con la función SQL aplicada y sin aplicar. Tipo: happy/failure. Esperado: con la función, un solo pedido; sin ella, funciona igual por el método anterior; si falla, vuelve al orden previo con aviso. Resultado: no probado.
+ID: TC-JUEZ-16 — Caso: modal de variantes por unidad (comprar 2 unidades). Tipo: a11y. Esperado: es un diálogo con nombre, el foco entra al abrir, Tab/Shift+Tab no salen, Escape cierra y el foco vuelve a "Comprar". Resultado: ok 2026-12-05 (e2e/dialog-a11y.spec.ts, simulado).
+ID: TC-JUEZ-17 — Caso: selector de Cloudinary abierto desde el modal de producto, solo con teclado. Tipo: a11y. Esperado: se recorren y eligen las miniaturas con Tab/Enter, Escape cierra solo el selector y el modal de producto sigue abierto. Resultado: no probado (requiere admin).
+ID: TC-JUEZ-18 — Caso: diálogos "Nueva categoría" y "Gestionar categorías", y los tres del administrador de imágenes. Tipo: a11y. Esperado: Escape cierra solo ese diálogo; lector de pantalla anuncia el título. Resultado: no probado (requiere admin).
+ID: TC-JUEZ-19 — Caso: `/sitemap.xml` y meta de producto para un crawler. Tipo: happy. Esperado: XML con productos activos y fecha; `/product/:id` con user-agent de bot devuelve título, descripción e imagen del producto. Resultado: ok 2026-12-05 (e2e/seo-functions.spec.ts, funciones invocadas con Supabase simulado).
+ID: TC-JUEZ-20 — Caso: "Producto no disponible". Tipo: edge. Esperado: `<meta name="robots" content="noindex">`. Resultado: no probado.
+ID: TC-JUEZ-21 — Caso: home, detalle y péndulo después de quitar assets. Tipo: regresión. Esperado: el logo se ve nítido (webp) y no falta ninguna imagen. Resultado: build ok 2026-12-05; visual no probado.
+ID: TC-JUEZ-22 — Caso: todo lo anterior en Safari iOS y Android. Tipo: cross-browser. Resultado: no probado.
+ID: TC-JUEZ-23 — Caso: con el carrito cerrado, recorrer la página con lector de pantalla / árbol de accesibilidad. Tipo: a11y. Esperado: no aparece ningún diálogo "Carrito"; al abrirlo sí, y al cerrarlo desaparece después de la animación. Resultado: ok 2026-12-05 (catalog-filters-a11y, sin diálogos de más en mobile).
+ID: TC-JUEZ-24 — Caso: catálogo en desktop con un talle y un color elegidos, solo con teclado. Tipo: a11y. Esperado: Tab pasa por "Talle, 1 seleccionado", "Color, 1 seleccionado", "Ordenar por" y los filtros activos; Enter abre cada desplegable y sus chips entran al tabulado; Escape cierra. Resultado: ok 2026-12-05 (catalog-filters-a11y, Chromium).
+ID: TC-JUEZ-25 — Caso: controles del catálogo a 768, 1024 y 1440 px. Tipo: a11y. Esperado: desplegables, chips abiertos y "Ordenar por" de al menos 44 px de alto. Resultado: ok 2026-12-05 (Chromium).
+ID: TC-JUEZ-26 — Caso: panel admin en un celular, con lector de pantalla. Tipo: a11y. Esperado: el botón ☰ se anuncia "Abrir menú del panel" (contraído) y "Cerrar menú del panel" (expandido); abre el menú lateral con Términos y Privacidad. Resultado: ok 2026-12-05 (privacy-editor y terms-acceptance en el perfil mobile, WebKit emulado; sin lector real).
+
+### Matriz de cobertura — Auditoría juez
+
+| Módulo | happy | edge | failure | security | a11y |
+|---|---|---|---|---|---|
+| Resultado de MP | TC-JUEZ-01 | TC-JUEZ-02 | TC-JUEZ-03 | — | — |
+| Ingreso | — | — | TC-JUEZ-04 | — | — |
+| Contacto / Mensajes | TC-JUEZ-05 | TC-JUEZ-07 | TC-JUEZ-06 | TC-JUEZ-05 | — |
+| Arrepentimiento | — | — | — | TC-JUEZ-08 | — |
+| Términos en checkout | TC-JUEZ-09 | TC-JUEZ-10 | — | — | — |
+| Tope por línea / stock | — | TC-JUEZ-11, 12 | TC-JUEZ-13 | — | — |
+| Mis compras | — | TC-JUEZ-14 | — | — | — |
+| Opciones de cards | TC-JUEZ-15 | — | TC-JUEZ-15 | — | — |
+| Modales | — | — | — | — | TC-JUEZ-16, 17, 18 |
+| Carrito / catálogo / panel | — | — | — | — | TC-JUEZ-23, 24, 25, 26 |
+| SEO | TC-JUEZ-19 | TC-JUEZ-20 | — | — | — |

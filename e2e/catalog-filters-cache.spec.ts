@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installCatalogMock } from './helpers/catalogMock';
 import {
-  cards, chip, DESKTOP, errorState, productNames, settledRequestCount, sawSkeleton, urlParams, waitForCards, watchSkeleton,
+  cards, chip, pickChip, DESKTOP, errorState, INITIAL_ATTEMPTS, productNames, settledRequestCount, sawSkeleton, urlParams, waitForCards, watchSkeleton,
 } from './helpers/catalogUi';
 
 // Caché stale-while-revalidate del catálogo (TC-CATF-42 a 49) con endpoint simulado.
@@ -17,7 +17,7 @@ const BASE_URL = '/products?category=Remeras';
 const firstCardText = (page: Page) => cards(page).first().innerText();
 
 const toggle = async (page: Page, name: string) => {
-  await chip(page, name).click();
+  await pickChip(page, name);
 };
 
 test.describe('caché SWR del catálogo', () => {
@@ -104,6 +104,9 @@ test.describe('caché SWR del catálogo', () => {
     await waitForCards(page);
     await toggle(page, 'M');
     await expect(chip(page, 'M')).toHaveAttribute('aria-pressed', 'true');
+    // aria-pressed cambia antes que la grilla: se espera a que termine la carga para leer lo mostrado.
+    await expect(page.locator('.product-grid[aria-busy="true"]')).toHaveCount(0);
+    await waitForCards(page);
     const namesBefore = await productNames(page);
     await toggle(page, 'M');
     await expect(chip(page, 'M')).toHaveAttribute('aria-pressed', 'false');
@@ -165,12 +168,12 @@ test.describe('caché SWR del catálogo', () => {
     const mock = await installCatalogMock(page);
     await page.goto(BASE_URL);
     await waitForCards(page);
-    for (const name of ['S', 'M', 'L', 'Negro', 'Blanco', 'Rojo']) await expect(chip(page, name)).toBeVisible();
+    for (const name of ['S', 'M', 'L', 'Negro', 'Blanco', 'Rojo']) await expect(chip(page, name)).toHaveCount(1);
     await toggle(page, 'M');
     await expect(chip(page, 'M')).toHaveAttribute('aria-pressed', 'true');
     await toggle(page, 'Negro');
     await expect(chip(page, 'Negro')).toHaveAttribute('aria-pressed', 'true');
-    for (const name of ['S', 'L', 'Blanco', 'Rojo']) await expect(chip(page, name)).toBeVisible();
+    for (const name of ['S', 'L', 'Blanco', 'Rojo']) await expect(chip(page, name)).toHaveCount(1);
     // Una request por combinación nueva (base, M, M+Negro) y ninguna extra para las opciones.
     expect(await settledRequestCount(page, () => mock.requests.length, SETTLE_MS)).toBe(3);
     expect(mock.requests.every((query) => query.includes('offset=0'))).toBe(true);
@@ -180,21 +183,22 @@ test.describe('caché SWR del catálogo', () => {
     const mock = await installCatalogMock(page);
     await page.goto(BASE_URL);
     await waitForCards(page);
-    mock.failWith('http500', { times: 1 });
+    // La primera página de cada consulta se reintenta sola INITIAL_ATTEMPTS veces antes de mostrar el error.
+    mock.failWith('http500', { times: INITIAL_ATTEMPTS });
     await toggle(page, 'M');
     await expect(errorState(page)).toBeVisible();
-    expect(await settledRequestCount(page, () => mock.requests.length, SETTLE_MS)).toBe(2);
+    expect(await settledRequestCount(page, () => mock.requests.length, SETTLE_MS)).toBe(1 + INITIAL_ATTEMPTS);
     await page.getByRole('button', { name: 'Reintentar' }).click();
     await waitForCards(page);
     await expect(errorState(page)).toHaveCount(0);
-    expect(mock.requests).toHaveLength(3);
-    expect(mock.requests[2]).toBe(mock.requests[1]);
+    expect(mock.requests).toHaveLength(2 + INITIAL_ATTEMPTS);
+    expect(mock.requests[1 + INITIAL_ATTEMPTS]).toBe(mock.requests[1]);
 
     // Tras el reintento todo lo anterior queda vencido: la base se muestra al instante y revalida.
     await watchSkeleton(page);
     await toggle(page, 'M');
     await expect(cards(page).first()).toBeVisible();
-    await expect.poll(() => mock.requests.length).toBe(4);
+    await expect.poll(() => mock.requests.length).toBe(3 + INITIAL_ATTEMPTS);
     expect(await sawSkeleton(page)).toBe(false);
   });
 

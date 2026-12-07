@@ -1,11 +1,18 @@
 import { useCallback, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 
+type LogoutContext = 'store' | 'admin';
+
+const LOGOUT_MESSAGES: Record<LogoutContext, string> = {
+  store: '¿Querés cerrar tu sesión? Vas a tener que volver a ingresar para comprar o ver tus pedidos.',
+  admin: '¿Querés cerrar tu sesión? Vas a tener que volver a ingresar para acceder al panel de administración.',
+};
+
 /**
  * Cerrar sesión pide confirmación: un toque accidental (menú mobile, sidebar del admin)
  * no debe sacar al usuario. `dialogProps` va directo a ConfirmationModal.
  */
-export const useLogoutConfirmation = () => {
+export const useLogoutConfirmation = (context: LogoutContext = 'store') => {
   const logout = useAuthStore(state => state.logout);
   const [isOpen, setIsOpen] = useState(false);
 
@@ -20,7 +27,7 @@ export const useLogoutConfirmation = () => {
       onClose: close,
       onActionClick: confirm,
       title: 'Cerrar sesión',
-      message: '¿Querés cerrar tu sesión? Vas a tener que volver a ingresar para comprar o ver tus pedidos.',
+      message: LOGOUT_MESSAGES[context],
       actionButtonText: 'Cerrar sesión',
       cancelButtonText: 'Cancelar',
     },

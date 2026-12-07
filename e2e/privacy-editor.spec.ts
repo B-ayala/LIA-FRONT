@@ -6,6 +6,7 @@
  */
 
 import { test, expect, type Page, type Route } from '@playwright/test';
+import { openAdminNavIfCollapsed } from './helpers/adminNav';
 
 const ADMIN = { id: '11111111-1111-4111-8111-111111111111', name: 'Admin', email: 'admin@example.test', role: 'admin' };
 const NO_ROW_BODY = { code: 'PGRST116', details: 'The result contains 0 rows', hint: null, message: 'Cannot coerce' };
@@ -59,6 +60,7 @@ test.describe('Admin: editar Política de privacidad', () => {
     });
 
     await page.goto('/admin');
+    await openAdminNavIfCollapsed(page);
     await page.getByRole('link', { name: 'Política de privacidad' }).click();
     await expect(page).toHaveURL(/\/admin\/privacidad$/);
     await expect(page.getByRole('checkbox')).toHaveCount(0);

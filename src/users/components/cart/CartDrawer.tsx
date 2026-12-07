@@ -204,7 +204,7 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
         {items.length === 0 ? (
           <div className="cart-drawer__empty">
             <FiShoppingCart className="cart-drawer__empty-icon" />
-            <p>Tu carrito esta vacio</p>
+            <p>Tu carrito está vacío</p>
           </div>
         ) : (
           <>

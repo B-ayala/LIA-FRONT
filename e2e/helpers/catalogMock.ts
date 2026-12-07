@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { skipBrandSplash } from './brandSplash';
 
 /**
  * Backend + Supabase simulados para el catálogo público (el backend real no corre en local).
@@ -114,6 +115,7 @@ export const installCatalogMock = async (page: Page, options: CatalogMockOptions
     categoryReads: 0,
   };
   const requests: string[] = [];
+  await skipBrandSplash(page);
 
   // Sin backend local, el refresh de sesión quedaría colgado y bloquearía cualquier apiFetch.
   await page.route('**/api/auth/refresh', (route: Route) => route.fulfill({
