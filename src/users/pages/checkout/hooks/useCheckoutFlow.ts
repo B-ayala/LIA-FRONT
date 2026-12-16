@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCartStore } from '../../../../store/cartStore';
 import type { CheckoutItem } from '../../../../store/cartStore';
@@ -26,6 +26,7 @@ import { readTransferCreated } from '../transferCreatedDraft';
 import { useCheckoutStep } from './useCheckoutStep';
 import { useCheckoutPayment } from './useCheckoutPayment';
 import { useTransferNudge } from './useTransferNudge';
+import { useTransferStatusWatch } from './useTransferStatusWatch';
 import { useCartFreshness, type CartFreshness } from './useCartFreshness';
 import type { ReleaseStatus } from './useReleaseAbandonedMpPayment';
 import type { TermsGateStatus } from './useTermsReacceptance';
@@ -94,9 +95,19 @@ export const useCheckoutFlow = (
     onTransferCreated: nudge.armNudge,
     onStockError: freshness.refresh,
   });
+  const [transferClosedNotice, setTransferClosedNotice] = useState(false);
+  const { discardTransfer } = pay;
+  const { closeDeadline, finish } = nudge;
+  const onTransferClosed = useCallback(() => {
+    closeDeadline();
+    discardTransfer();
+    setTransferClosedNotice(true);
+  }, [closeDeadline, discardTransfer]);
+  const statusHandlers = useMemo(() => ({ onPaid: finish, onClosed: onTransferClosed }), [finish, onTransferClosed]);
+  useTransferStatusWatch(pay.transferCreated, statusHandlers);
 
   return {
-    items, totals, blockReason, submitLockReason, freshness, stepper, nudge, pay, isDirectPurchase,
+    items, totals, blockReason, submitLockReason, freshness, stepper, nudge, pay, isDirectPurchase, transferClosedNotice,
     buyer: { name: buyerName, email: buyerEmail, needsName: sessionName === '', setName: setNameDraft },
     shipping, setShipping, payment, setPayment,
     deliveryContact: { value: deliveryContact, errors: deliveryErrors, delivery, setValue: setDeliveryContact },

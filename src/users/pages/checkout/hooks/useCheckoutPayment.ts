@@ -20,7 +20,7 @@ import {
 } from '../checkoutUtils';
 import { saveMpPendingPurchase, type LastOrder } from '../mpPendingPurchase';
 import { saveDeliveryDraft } from '../deliveryDraft';
-import { saveTransferCreated } from '../transferCreatedDraft';
+import { forgetTransferCreated, saveTransferCreated } from '../transferCreatedDraft';
 import { closePendingWindow, navigatePendingWindow, openPendingWindow } from '../whatsAppWindow';
 import { useIdempotencyKey, useWatchdog } from './useCheckoutSafeguards';
 import { usePageRestore } from './usePageRestore';
@@ -64,6 +64,8 @@ export interface CheckoutPayment {
   closeMpNotice: () => void;
   submit: () => void;
   confirmMpRedirect: () => Promise<void>;
+  /** El pedido creado ya no está vigente (cancelado o vencido): vuelve el botón de pago. */
+  discardTransfer: () => void;
 }
 
 const TRANSFER_ERROR = 'No se pudo iniciar la compra. Intentá nuevamente.';
@@ -221,6 +223,13 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
     }
   };
 
+  const discardTransfer = useCallback(() => {
+    forgetTransferCreated();
+    setTransferCreated(null);
+    // Un pedido nuevo es otra venta: con la misma key el backend devolvería la cancelada.
+    idempotency.reset();
+  }, [idempotency]);
+
   return {
     submitting,
     mpError,
@@ -230,5 +239,6 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
     closeMpNotice,
     submit,
     confirmMpRedirect,
+    discardTransfer,
   };
 };

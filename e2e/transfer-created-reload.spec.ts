@@ -24,16 +24,27 @@ const STORAGE_KEY = 'checkout_transfer_created';
 const fulfillJson = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-/** Sesión, precios y carrito simulados; devuelve cuántas ventas por transferencia se pidieron. */
+type StatusReply = 'pending' | 'paid' | 'closed' | 'network-error';
+
+/**
+ * Sesión, precios y carrito simulados. Devuelve un control del backend: cuántas ventas se crearon,
+ * cuántas veces se consultó el estado y qué responde esa consulta (se puede cambiar en el test).
+ */
 const setUp = async (page: Page) => {
-  const transfers = { count: 0 };
+  const backend = { transfers: 0, statusCalls: 0, status: 'pending' as StatusReply };
+  await page.route('**/api/orders/transfer-status', (route) => {
+    backend.statusCalls += 1;
+    if (backend.status === 'network-error') return route.abort();
+    const expiresInSeconds = backend.status === 'pending' ? 17000 : null;
+    return fulfillJson(route, 200, { success: true, status: backend.status, expiresInSeconds });
+  });
   await page.route('**/api/auth/refresh', (route) =>
     fulfillJson(route, 200, { data: { user: USER, accessToken: 'tok', expiresIn: 3600 } }));
   await page.route('**/api/terms/status', (route) =>
     fulfillJson(route, 200, { success: true, currentVersion: '2026-10-28', accepted: true }));
   await page.route('**/rest/v1/productos*', (route) => fulfillJson(route, 200, [PRODUCT_ROW]));
   await page.route('**/api/orders/transfer', (route) => {
-    transfers.count += 1;
+    backend.transfers += 1;
     return fulfillJson(route, 201, { success: true, order_ids: [ORDER_ID], order_number: 1001 });
   });
   await page.context().route('https://wa.me/**', (route) => route.abort());
@@ -43,7 +54,7 @@ const setUp = async (page: Page) => {
       state: { items: [{ product, quantity: 1, unitVariants: [{}] }], item: null }, version: 0, savedAt: Date.now(),
     }));
   }, PRODUCT);
-  return transfers;
+  return backend;
 };
 
 const createTransfer = async (page: Page) => {
@@ -51,15 +62,19 @@ const createTransfer = async (page: Page) => {
   await page.getByRole('button', { name: /continuar para el pago/i }).click();
   await expect(page.getByRole('heading', { name: 'Pago' })).toBeVisible();
   await page.getByText('Transferencia por alias').click();
+  // El panel consulta el estado apenas aparece: se espera esa respuesta para que un cambio
+  // posterior de `backend.status` no la alcance.
+  const firstStatus = page.waitForResponse('**/api/orders/transfer-status');
   await page.locator('.checkout-step__actions button').first().click();
   await expect(page.getByText('Pedido creado')).toBeVisible();
+  await firstStatus;
 };
 
 const readStored = (page: Page) => page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY);
 
 test.describe('Pedido por transferencia creado: sobrevive a la recarga', () => {
   test('al recargar vuelve el panel con alias y monto, sin botón para crear otra venta', async ({ page }) => {
-    const transfers = await setUp(page);
+    const backend = await setUp(page);
     await createTransfer(page);
 
     await page.reload();
@@ -69,7 +84,7 @@ test.describe('Pedido por transferencia creado: sobrevive a la recarga', () => {
     await expect(page.getByRole('link', { name: 'Abrir WhatsApp' })).toBeVisible();
     await expect(page.getByRole('button', { name: /continuar al pago|confirmar pedido|enviar pedido/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Modificar' })).toBeDisabled();
-    expect(transfers.count).toBe(1);
+    expect(backend.transfers).toBe(1);
   });
 
   test('entrando de nuevo al checkout sin el paso en la URL también muestra el panel', async ({ page }) => {
@@ -130,6 +145,69 @@ test.describe('Pedido por transferencia creado: sobrevive a la recarga', () => {
     }, [STORAGE_KEY, ORDER_ID]);
 
     await page.goto('/checkout');
+    await expect(page.getByText('Pedido creado')).toHaveCount(0);
+  });
+});
+
+test.describe('Pedido por transferencia creado: se valida con el backend', () => {
+  const closedNotice = (page: Page) => page.getByText('Tu pedido anterior ya no está activo');
+
+  test('si el admin lo canceló, al recargar se avisa y vuelve el botón de pago con el carrito intacto', async ({ page }) => {
+    const backend = await setUp(page);
+    await createTransfer(page);
+    backend.status = 'closed';
+
+    await page.reload();
+    await expect(closedNotice(page)).toBeVisible();
+    await expect(page.getByText('Pedido creado')).toHaveCount(0);
+    await expect.poll(() => readStored(page)).toBeNull();
+    await expect(page.getByRole('button', { name: 'Modificar' })).toBeEnabled();
+  });
+
+  test('después de cancelado se puede hacer un pedido nuevo y el aviso desaparece', async ({ page }) => {
+    const backend = await setUp(page);
+    await createTransfer(page);
+    backend.status = 'closed';
+    await page.reload();
+    await expect(closedNotice(page)).toBeVisible();
+
+    backend.status = 'pending';
+    await page.locator('.checkout-step__actions button').first().click();
+    await expect(page.getByText('Pedido creado')).toBeVisible();
+    await expect(closedNotice(page)).toHaveCount(0);
+    expect(backend.transfers).toBe(2);
+  });
+
+  test('si el admin confirmó el pago, al recargar termina la compra y vuelve a la tienda', async ({ page }) => {
+    const backend = await setUp(page);
+    await createTransfer(page);
+    backend.status = 'paid';
+
+    await page.reload();
+    await expect(page).toHaveURL(/\/products/);
+    expect(await readStored(page)).toBeNull();
+  });
+
+  test('si no se puede consultar el estado (sin red) se mantiene el panel', async ({ page }) => {
+    const backend = await setUp(page);
+    await createTransfer(page);
+    backend.status = 'network-error';
+
+    await page.reload();
+    await expect(page.getByText('Pedido creado')).toBeVisible();
+    await expect.poll(() => backend.statusCalls).toBeGreaterThan(1);
+    await expect(page.getByText('Pedido creado')).toBeVisible();
+    await expect(closedNotice(page)).toHaveCount(0);
+  });
+
+  test('con la pestaña abierta: si lo cancelan, al volver a la pestaña se actualiza sin recargar', async ({ page }) => {
+    const backend = await setUp(page);
+    await createTransfer(page);
+    await expect.poll(() => backend.statusCalls).toBeGreaterThan(0);
+    backend.status = 'closed';
+
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(closedNotice(page)).toBeVisible();
     await expect(page.getByText('Pedido creado')).toHaveCount(0);
   });
 });

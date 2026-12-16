@@ -391,7 +391,11 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
    `sessionStorage` (`checkout_transfer_created`, `transferCreatedDraft.ts`, ligado al e-mail y a
    producto/cantidad/variantes del carrito, válido 5 h) junto con la entrega (`checkout_delivery_draft`):
    al recargar vuelve el panel "Pedido creado" en vez del botón de pago, así no se crea otra venta
-   igual. Se olvidan al terminar el modal o con "Volver a la tienda".
+   igual. Se olvidan al terminar el modal o con "Volver a la tienda". Mientras se muestra el panel,
+   `useTransferStatusWatch` consulta `POST /orders/transfer-status` (`transferStatusService.ts`) al montar,
+   al volver a la pestaña y al vencer el plazo: `closed` lo descarta con el aviso "Tu pedido anterior ya
+   no está activo" (carrito intacto, nueva Idempotency-Key), `paid` termina la compra (vacía el carrito);
+   si la consulta falla se mantiene el panel.
 7. `MyPurchasesModal` lista compras por email vía `GET /orders/user?email=…` (el backend
    bypassa RLS de Supabase y valida que seas el dueño o admin); trae las pagadas y las transferencias
    con comprobante avisado en el nudge. `PaymentStatusNotice` muestra "Verificando tu comprobante"
