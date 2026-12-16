@@ -386,7 +386,12 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
 6. `POST /orders/nudge` registra la respuesta del modal "¿Pudiste completar tu compra?"
    (`PurchaseNudgeModal` + `useTransferNudge`). "No, cancelar" y X/Esc/clic afuera piden
    confirmación antes de liberar la reserva; "Todavía no lo envié" muestra el plazo real
-   (`expiresInSeconds` del backend, formateado en `checkout/transferDeadline.ts`).
+   (`expiresInSeconds` del backend, formateado en `checkout/transferDeadline.ts`); cerrarlo
+   (`closeDeadline`) no vacía el carrito ni sale del checkout. El pedido creado se guarda en
+   `sessionStorage` (`checkout_transfer_created`, `transferCreatedDraft.ts`, ligado al e-mail y a
+   producto/cantidad/variantes del carrito, válido 5 h) junto con la entrega (`checkout_delivery_draft`):
+   al recargar vuelve el panel "Pedido creado" en vez del botón de pago, así no se crea otra venta
+   igual. Se olvidan al terminar el modal o con "Volver a la tienda".
 7. `MyPurchasesModal` lista compras por email vía `GET /orders/user?email=…` (el backend
    bypassa RLS de Supabase y valida que seas el dueño o admin); trae las pagadas y las transferencias
    con comprobante avisado en el nudge. `PaymentStatusNotice` muestra "Verificando tu comprobante"

@@ -129,7 +129,7 @@ const PaymentStep = (props: PaymentStepProps) => {
             </dd>
           </div>
         </dl>
-        <button type="button" className="checkout-step__link" onClick={props.onBack} disabled={submitting}>
+        <button type="button" className="checkout-step__link" onClick={props.onBack} disabled={submitting || props.completedSlot !== undefined}>
           Modificar
         </button>
       </div>

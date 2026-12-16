@@ -14,11 +14,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 - Checkout: si el comprador vuelve de Mercado Pago sin pagar, la forma de entrega y los datos para coordinar (WhatsApp, localidad, dirección y aclaraciones) vuelven precargados y se pueden modificar. Se guardan solo en la pestaña y para esa cuenta; se borran al pagar.
 
 ### Removed
-- Correo Argentino: se quitó del tipo de envío del checkout (ya no se ofrecía). Las ventas viejas con Correo se siguen mostrando en Despachos.
+- Correo Argentino: se quitó del tipo de envío del checkout (ya no se ofrecía). Admin: se quitaron los 2 campos de texto de Correo de Config. del sitio y la etiqueta, el ícono y el filtro de Correo en Despachos (no hay ventas con Correo; si apareciera una, se muestra con su valor crudo).
 
 ### Changed
 - Modal de transferencia ("¿Pudiste completar tu compra?"): la X, Escape, el clic afuera y "No, cancelar mi pedido" piden confirmación antes de liberar la reserva; si el cliente no confirma, la reserva se mantiene.
-- "Todavía no lo envié" ya no cierra el modal: informa cuánto tiempo queda (y hasta qué hora) para transferir y mandar el comprobante, según el vencimiento real de la reserva, y repite el alias y el monto con botón "Copiar".
+- "Todavía no lo envié" ya no cierra el modal: informa cuánto tiempo queda (y hasta qué hora) para transferir y mandar el comprobante, según el vencimiento real de la reserva, y repite el alias y el monto con botón "Copiar". "Entendido" y la X cierran el aviso y dejan al cliente en el checkout con el alias y el monto a la vista, en vez de sacarlo a la tienda.
+- Checkout por transferencia: si el cliente recarga la página con el pedido ya creado, vuelve el panel "Pedido creado" (alias, monto, WhatsApp) con la entrega elegida en lugar del botón de pago, así no se puede crear un segundo pedido igual. Vale para la misma cuenta y el mismo carrito, hasta que vence la reserva (5 h).
 - Leyenda de datos personales (Res. AAIP 14/2018): más discreta en todos los formularios (11 px, peso normal, gris con contraste AA). Sigue visible: es obligatoria.
 - Checkout: se quitó la opción "Correo Argentino" (estaba deshabilitada); las entregas son "Retiro en local" y "Coordinar con el vendedor".
 - Admin > Variantes > Fotos por color: el análisis también compara contra la paleta general; si una foto es de un color que el producto no tiene, ofrece "Agregar <color> y asignar". Ya no hace falta elegir los colores antes de analizar.

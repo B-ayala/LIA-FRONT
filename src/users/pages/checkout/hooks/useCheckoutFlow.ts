@@ -22,6 +22,7 @@ import {
   type DeliveryContactErrors,
 } from '../deliveryContact';
 import { readDeliveryDraft } from '../deliveryDraft';
+import { readTransferCreated } from '../transferCreatedDraft';
 import { useCheckoutStep } from './useCheckoutStep';
 import { useCheckoutPayment } from './useCheckoutPayment';
 import { useTransferNudge } from './useTransferNudge';
@@ -63,7 +64,9 @@ export const useCheckoutFlow = (
   const [shipping, setShipping] = useState<ShippingMethod>(
     () => parseReturnShipping(location.state) ?? draft?.shipping ?? DEFAULT_SHIPPING
   );
-  const [payment, setPayment] = useState<PaymentMethod>(DEFAULT_PAYMENT);
+  // Recargó con el pedido por transferencia ya creado: vuelve el panel en vez del botón de pago.
+  const [restoredTransfer] = useState(() => readTransferCreated(user.email, items));
+  const [payment, setPayment] = useState<PaymentMethod>(restoredTransfer ? 'transfer' : DEFAULT_PAYMENT);
   // Si no hay datos previos, el WhatsApp de la cuenta (si lo cargó al registrarse) llega precargado.
   const [deliveryContact, setDeliveryContact] = useState<DeliveryContact>(
     () => draft?.contact ?? { ...EMPTY_DELIVERY_CONTACT, phone: user.phone?.trim() ?? '' }
@@ -87,6 +90,7 @@ export const useCheckoutFlow = (
   const pay = useCheckoutPayment({
     items, isDirectPurchase, buyerName, buyerEmail, shipping, delivery, payment, totals,
     submitBlocked: blockReason !== null || submitLockReason !== null,
+    restoredTransfer,
     onTransferCreated: nudge.armNudge,
     onStockError: freshness.refresh,
   });

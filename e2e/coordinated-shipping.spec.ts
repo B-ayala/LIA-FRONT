@@ -257,7 +257,7 @@ test.describe('Entrega: coordinar con el vendedor', () => {
       await expect.poll(() => readDraft(page)).toBeNull();
     });
 
-    test('con transferencia creada después de volver de MP', async ({ page }) => {
+    test('con transferencia creada después de volver de MP (se conserva hasta cerrar el pedido)', async ({ page }) => {
       await setUp(page);
       await mockMpRejected(page);
       await captureTransfer(page);
@@ -266,7 +266,10 @@ test.describe('Entrega: coordinar con el vendedor', () => {
       await expectDeliveryRestored(page);
 
       await payByTransfer(page);
-      expect(await readDraft(page)).toBeNull();
+      // Sigue guardada: si recarga, el panel "Pedido creado" vuelve con la entrega que eligió.
+      expect(await readDraft(page)).not.toBeNull();
+      await page.getByRole('button', { name: 'Volver a la tienda' }).click();
+      await expect.poll(() => readDraft(page)).toBeNull();
     });
   });
 });

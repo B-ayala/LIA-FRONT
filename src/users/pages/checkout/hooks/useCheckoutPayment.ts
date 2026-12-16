@@ -19,7 +19,8 @@ import {
   type ShippingMethod,
 } from '../checkoutUtils';
 import { saveMpPendingPurchase, type LastOrder } from '../mpPendingPurchase';
-import { forgetDeliveryDraft, saveDeliveryDraft } from '../deliveryDraft';
+import { saveDeliveryDraft } from '../deliveryDraft';
+import { saveTransferCreated } from '../transferCreatedDraft';
 import { closePendingWindow, navigatePendingWindow, openPendingWindow } from '../whatsAppWindow';
 import { useIdempotencyKey, useWatchdog } from './useCheckoutSafeguards';
 import { usePageRestore } from './usePageRestore';
@@ -37,6 +38,8 @@ interface CheckoutPaymentInput {
   totals: CheckoutTotals;
   /** Hay un motivo para no enviar (verificando stock, reserva anterior en curso, ítems inválidos). */
   submitBlocked: boolean;
+  /** Pedido por transferencia ya creado en esta pestaña (recarga): se vuelve a mostrar el panel. */
+  restoredTransfer: TransferCreated | null;
   onTransferCreated: (orderIds: string[]) => void;
   /** El backend rechazó el pedido por stock/talle o por un precio cambiado: conviene recargar precio y stock. */
   onStockError: () => void;
@@ -92,7 +95,7 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
   const [submitting, setSubmitting] = useState(false);
   const [mpError, setMpError] = useState('');
   const [mpNoticeOpen, setMpNoticeOpen] = useState(false);
-  const [transferCreated, setTransferCreated] = useState<TransferCreated | null>(null);
+  const [transferCreated, setTransferCreated] = useState<TransferCreated | null>(input.restoredTransfer);
   const [stockFailure, setStockFailure] = useState<{ error: CheckoutStockError; fingerprint: string } | null>(null);
   const closeMpNotice = useCallback(() => setMpNoticeOpen(false), []);
   const idempotency = useIdempotencyKey();
@@ -156,11 +159,13 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
     try {
       // La key se conserva tras el éxito: un reenvío accidental devuelve la misma venta.
       const orderIds = await createOrder({ ...orderBase, paymentMethod: 'transfer' }, idempotencyKeyFor('transfer'));
-      // El pedido ya lleva la entrega: un borrador de un intento previo con MP queda viejo.
-      forgetDeliveryDraft();
       const whatsappUrl = buildWhatsAppUrl(buildWhatsAppMessage(items, shipping, totals, delivery));
       const windowOpened = navigatePendingWindow(popup, whatsappUrl);
-      setTransferCreated({ orderIds, amount: totals.grandTotal, whatsappUrl, windowOpened });
+      const created: TransferCreated = { orderIds, amount: totals.grandTotal, whatsappUrl, windowOpened };
+      setTransferCreated(created);
+      // Si recarga, el panel "Pedido creado" (y la entrega que eligió) vuelven: sin él podría crear otra venta igual.
+      saveTransferCreated(buyerEmail, items, created);
+      saveDeliveryDraft(buyerEmail, shipping, delivery);
       onTransferCreated(orderIds);
     } catch (err) {
       closePendingWindow(popup);

@@ -12,7 +12,8 @@ interface CheckoutStepContentProps {
 const CheckoutStepContent = ({ flow }: CheckoutStepContentProps) => {
   const { stepper, buyer, pay, blockReason, submitLockReason } = flow;
 
-  if (stepper.step === 'entrega') {
+  // Con el pedido ya creado (también tras recargar) siempre se ve el panel con alias y monto.
+  if (stepper.step === 'entrega' && !pay.transferCreated) {
     return (
       <DeliveryStep
         headingRef={stepper.headingRef}

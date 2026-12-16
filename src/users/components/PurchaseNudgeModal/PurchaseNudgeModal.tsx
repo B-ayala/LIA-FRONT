@@ -89,7 +89,7 @@ const buildViewContent = (
     title: 'Tu reserva sigue activa',
     body: deadlineBody(nudge.secondsLeft),
     details: transferData(transferAmount),
-    actions: [{ label: 'Entendido', variant: 'primary', onClick: nudge.finish, autoFocus: true }],
+    actions: [{ label: 'Entendido', variant: 'primary', onClick: nudge.closeDeadline, autoFocus: true }],
   },
   inactive: {
     icon: <FiInfo size={iconSize} color={ICON_COLOR.info} aria-hidden="true" />,

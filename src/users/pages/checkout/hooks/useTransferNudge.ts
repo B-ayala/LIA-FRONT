@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { recordNudge } from '../../../../services/orderService';
 import type { NudgeResponse, NudgeResult } from '../../../../services/orderService';
+import { forgetDeliveryDraft } from '../deliveryDraft';
+import { forgetTransferCreated } from '../transferCreatedDraft';
 
 /**
  * - ask: "¿Pudiste completar tu compra?"
@@ -25,6 +27,8 @@ export interface TransferNudge {
   confirmCancel: () => Promise<void>;
   /** X / Esc / clic afuera: nunca libera la reserva sin una confirmación explícita. */
   dismiss: () => void;
+  /** Cierra el aviso del plazo y deja al usuario en el checkout con el alias y el monto a la vista. */
+  closeDeadline: () => void;
   finish: () => void;
 }
 
@@ -80,6 +84,8 @@ export const useTransferNudge = (clearCart: () => void): TransferNudge => {
     setView('ask');
     setSecondsLeft(null);
     orderIdsRef.current = [];
+    forgetTransferCreated();
+    forgetDeliveryDraft();
     clearCart();
   }, [clearCart]);
 
@@ -124,15 +130,23 @@ export const useTransferNudge = (clearCart: () => void): TransferNudge => {
     setView('ask');
   }, []);
 
+  const closeDeadline = useCallback(() => {
+    setNudgeOpen(false);
+    setNudgeError(null);
+    setView('ask');
+    setSecondsLeft(null);
+  }, []);
+
   const dismiss = useCallback(() => {
     if (inFlightRef.current) return;
     if (view === 'ask') requestCancel();
     else if (view === 'confirm-cancel') keepReservation();
+    else if (view === 'deadline') closeDeadline();
     else finish();
-  }, [view, requestCancel, keepReservation, finish]);
+  }, [view, requestCancel, keepReservation, closeDeadline, finish]);
 
   return {
     nudgeOpen, nudgeBusy, nudgeError, view, secondsLeft,
-    armNudge, confirmSent, notSentYet, requestCancel, keepReservation, confirmCancel, dismiss, finish,
+    armNudge, confirmSent, notSentYet, requestCancel, keepReservation, confirmCancel, dismiss, closeDeadline, finish,
   };
 };
