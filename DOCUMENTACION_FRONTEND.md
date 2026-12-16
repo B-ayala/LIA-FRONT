@@ -314,10 +314,18 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
    cambiar de paso el foco va al `h2` del paso y un `aria-live` anuncia "Paso N de 3".
    - **Entrega**: "Datos de contacto" con el e-mail de la sesión en solo lectura (es la clave de
      propiedad de la venta, ver abajo) y, solo si el perfil no tiene nombre, un campo "Nombre y
-     apellido". Forma de entrega: **Retiro en local** (preseleccionada, costo 0) o **Correo
-     Argentino** ($4.400, deshabilitada con motivo visible). No hay envío a domicilio, así que no se
-     pide dirección. "Continuar para el pago" solo se deshabilita por precio inválido, falta de
-     nombre o de e-mail, mostrando el motivo.
+     apellido". Forma de entrega: **Retiro en local** (preseleccionada, costo 0) o **Coordinar
+     con el vendedor** (`coordinar`: el envío se acuerda por WhatsApp y se paga aparte; el resumen
+     muestra "Envío: A coordinar" y el total no lo incluye). Con `coordinar` aparece el bloque
+     `DeliveryContactFields`: WhatsApp (precargado con el teléfono de la cuenta) y localidad
+     obligatorios, dirección y aclaraciones opcionales; los errores se ven al salir de cada campo
+     (`deliveryContact.ts`, mismos topes que el backend). Esos datos viajan como `delivery` en el
+     pedido y en el mensaje de WhatsApp de la transferencia. Al salir a Mercado Pago, la entrega
+     elegida se guarda en `sessionStorage` (`checkout_delivery_draft`, `deliveryDraft.ts`, ligada
+     al e-mail de la cuenta): si vuelve sin pagar, vuelve precargada y editable; se borra al pagar.
+     Correo Argentino ya no existe (ni en el front ni en la API).
+     "Continuar para el pago" se deshabilita por precio inválido, falta de nombre o de e-mail, o
+     datos de entrega incompletos, mostrando el motivo.
    - **Pago**: repaso de contacto/entrega + método de pago:
      - **Transferencia**: `orderService.createOrder` → `POST /orders/transfer`. La escritura va por
        el backend a propósito: insertar directo en `ventas` con la anon key lo bloquea RLS
@@ -375,14 +383,20 @@ Nada de tokens en `localStorage`/`sessionStorage`. Todo pasa por `services/authS
    ofrece "Reintentar").
 5. El carrito se sincroniza entre pestañas (`useCartTabSync`, montado en `App`): evento `storage`
    sobre la key `damiana-bella-cart` → `useCartStore.persist.rehydrate()` (sin eco entre pestañas).
-6. `POST /orders/nudge` registra el recordatorio al usuario con el pago pendiente.
+6. `POST /orders/nudge` registra la respuesta del modal "¿Pudiste completar tu compra?"
+   (`PurchaseNudgeModal` + `useTransferNudge`). "No, cancelar" y X/Esc/clic afuera piden
+   confirmación antes de liberar la reserva; "Todavía no lo envié" muestra el plazo real
+   (`expiresInSeconds` del backend, formateado en `checkout/transferDeadline.ts`).
 7. `MyPurchasesModal` lista compras por email vía `GET /orders/user?email=…` (el backend
    bypassa RLS de Supabase y valida que seas el dueño o admin); trae las pagadas y las transferencias
    con comprobante avisado en el nudge. `PaymentStatusNotice` muestra "Verificando tu comprobante"
    (`pendiente`) o "Pedido cancelado" / "Reserva vencida" (`cancelado` / `expirado`); solo con `pagado`
    muestra el
    `DispatchTracker` con el `dispatch_status` que el admin cambia en Despachos (`null` = pendiente;
-   el 3er paso es "Listo para retiro" si el envío es `local`, "Despachado" en otro caso). Mientras
+   el 3er paso es "Listo para retiro" si el envío es `local`, "Despachado" en otro caso). En
+   Admin > Despachos, las ventas `coordinar` muestran el WhatsApp (link a wa.me), la localidad,
+   la dirección y las aclaraciones del comprador; si el script SQL de esas columnas no corrió,
+   la tabla sigue funcionando sin mostrarlos. Mientras
    el modal está abierto se re-consulta cada 20 s (polling silencioso, pausado con la pestaña oculta;
    no hay Realtime porque la lectura va por el backend, no por Supabase).
 6. Con sesión de usuario, el carrito además se comparte entre dispositivos (`useCartAccountSync`, montado en `App`; flujo en `docs/flows/flow-carrito-compartido.md`): `GET /api/cart` al entrar y al volver a la pestaña, `PUT /api/cart` en cada cambio. Al cerrar sesión se quita del navegador.

@@ -11,9 +11,6 @@ const maxLengthProps = { htmlInput: { maxLength: SHIPPING_INFO_MAX_LENGTH } };
 const ShippingInfoFields = ({ values, onChange }: ShippingInfoFieldsProps) => (
   <>
     <h3 className="footer-editor-section-title">Entrega</h3>
-    <p className="footer-editor-section-hint">
-      Se muestran en el checkout y en la pantalla de pago aprobado. Un campo vacío vuelve al texto por defecto.
-    </p>
     <div className="form-group">
       <TextField
         label="Horario de retiro en el local"
@@ -24,28 +21,6 @@ const ShippingInfoFields = ({ values, onChange }: ShippingInfoFieldsProps) => (
         fullWidth
         size="small"
       />
-    </div>
-    <div className="footer-editor-grid">
-      <div className="form-group">
-        <TextField
-          label="Correo: despacho"
-          value={values.correoDispatch}
-          onChange={(e) => onChange({ correoDispatch: e.target.value })}
-          slotProps={maxLengthProps}
-          fullWidth
-          size="small"
-        />
-      </div>
-      <div className="form-group">
-        <TextField
-          label="Correo: plazo de entrega"
-          value={values.correoDelivery}
-          onChange={(e) => onChange({ correoDelivery: e.target.value })}
-          slotProps={maxLengthProps}
-          fullWidth
-          size="small"
-        />
-      </div>
     </div>
     <h3 className="footer-editor-section-title">Cómo avisamos la entrega</h3>
     <div className="form-group">
@@ -71,9 +46,6 @@ const ShippingInfoFields = ({ values, onChange }: ShippingInfoFieldsProps) => (
         size="small"
       />
     </div>
-    <p className="footer-editor-section-hint">
-      El envío por Correo Argentino sigue deshabilitado en el checkout; estos textos se ven cuando se habilite.
-    </p>
   </>
 );
 

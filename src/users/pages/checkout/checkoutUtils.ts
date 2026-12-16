@@ -2,19 +2,27 @@ import type { CheckoutItem, UnitVariants } from '../../../store/cartStore';
 import { INVALID_PRODUCT_PRICE_MESSAGE, type OrderLineItemPayload } from '../../../services/orderService';
 import { buildVariantLine, allUnitsShareVariants } from '../../../utils/formatters';
 import { getTransferUnitPrice, roundToCents } from '../../../utils/pricing';
+import type { OrderDeliveryPayload } from '../../../services/orderService';
+import { MISSING_DELIVERY_MESSAGE, buildDeliveryMessageLines } from './deliveryContact';
 
-export type ShippingMethod = 'correo' | 'local';
+export type ShippingMethod = 'local' | 'coordinar';
 export type PaymentMethod = 'mp' | 'transfer';
 
 export const SHIPPING_COSTS: Record<ShippingMethod, number> = {
-  correo: 4400,
   local: 0,
+  // Se arregla con el vendedor por WhatsApp y se paga aparte: no suma al total de la web.
+  coordinar: 0,
 };
 
 export const SHIPPING_LABEL: Record<ShippingMethod, string> = {
-  correo: 'Correo Argentino',
   local: 'Retiro en local',
+  coordinar: 'Coordinar con el vendedor',
 };
+
+/** Formas de entrega que ofrece el checkout (las mismas que acepta el backend). */
+const OFFERED_SHIPPING: readonly ShippingMethod[] = ['local', 'coordinar'];
+
+export const isCoordinatedShipping = (shipping: ShippingMethod): boolean => shipping === 'coordinar';
 
 export interface CheckoutReturnState {
   shipping?: ShippingMethod;
@@ -23,7 +31,7 @@ export interface CheckoutReturnState {
 /** Envío recibido por `location.state` al volver de Mercado Pago; ignora valores desconocidos. */
 export const parseReturnShipping = (state: unknown): ShippingMethod | null => {
   const shipping = (state as CheckoutReturnState | null)?.shipping;
-  return shipping === 'local' || shipping === 'correo' ? shipping : null;
+  return OFFERED_SHIPPING.find((method) => method === shipping) ?? null;
 };
 
 export const DEFAULT_SHIPPING: ShippingMethod = 'local';
@@ -49,6 +57,8 @@ export interface CheckoutTotals {
   /** Descuento aplicado al total con el medio elegido: el ahorro si es transferencia, si no 0. */
   paymentDiscount: number;
   shippingCost: number;
+  /** El envío se coordina con el vendedor y se paga aparte: el total no lo incluye. */
+  shippingToArrange: boolean;
   grandTotal: number;
   hasValidPrice: boolean;
 }
@@ -80,6 +90,7 @@ export const computeCheckoutTotals = (
     transferSavings,
     paymentDiscount,
     shippingCost,
+    shippingToArrange: isCoordinatedShipping(shipping),
     grandTotal: roundToCents(itemsSubtotal - paymentDiscount + shippingCost),
     hasValidPrice,
   };
@@ -117,15 +128,19 @@ const buildItemLines = (item: CheckoutItem, index: number): string[] => {
   return lines;
 };
 
+const buildShippingLine = (shipping: ShippingMethod, totals: CheckoutTotals): string => {
+  if (totals.shippingToArrange) return '* Envío: a coordinar con el vendedor (se paga aparte)';
+  if (totals.shippingCost === 0) return `* Envío: Gratis (${SHIPPING_LABEL[shipping]})`;
+  return `* Envío: $${formatAmount(totals.shippingCost)} (${SHIPPING_LABEL[shipping]})`;
+};
+
 export const buildWhatsAppMessage = (
   items: CheckoutItem[],
   shipping: ShippingMethod,
-  totals: CheckoutTotals
+  totals: CheckoutTotals,
+  delivery: OrderDeliveryPayload | null = null
 ): string => {
-  const shippingLine =
-    totals.shippingCost === 0
-      ? `* Envío: Gratis (Retiro en local)`
-      : `* Envío: $${formatAmount(totals.shippingCost)} (Correo Argentino)`;
+  const shippingLine = buildShippingLine(shipping, totals);
 
   const lines = [
     'Hola, ¿cómo estás?',
@@ -140,6 +155,7 @@ export const buildWhatsAppMessage = (
     `* Total: $${formatAmount(totals.grandTotal)}`,
     '',
     `*Método de entrega:* ${SHIPPING_LABEL[shipping]}`,
+    ...(delivery ? buildDeliveryMessageLines(delivery) : []),
     '',
     'Adjunto comprobante de pago.',
   ];
@@ -157,10 +173,12 @@ export const MISSING_EMAIL_MESSAGE = 'Tu cuenta no tiene un e-mail asociado. Cer
 export const getCheckoutBlockReason = (
   totals: CheckoutTotals,
   buyerName: string,
-  buyerEmail: string
+  buyerEmail: string,
+  deliveryComplete = true
 ): string | null => {
   if (!totals.hasValidPrice) return INVALID_PRODUCT_PRICE_MESSAGE;
   if (buyerEmail.trim() === '') return MISSING_EMAIL_MESSAGE;
   if (buyerName.trim() === '') return MISSING_NAME_MESSAGE;
+  if (!deliveryComplete) return MISSING_DELIVERY_MESSAGE;
   return null;
 };

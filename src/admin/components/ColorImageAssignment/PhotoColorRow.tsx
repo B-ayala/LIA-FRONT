@@ -20,6 +20,8 @@ interface PhotoColorRowProps {
   onToggleColor: (color: string) => void;
   onMarkCommon: () => void;
   onApplySuggestion: () => void;
+  /** Agrega el color sugerido a los colores del producto y le asigna esta foto. */
+  onAddNewColor: (color: string) => void;
   onRetry: () => void;
 }
 
@@ -66,12 +68,20 @@ const AnalysisNote = ({ analysis, hasSuggestion, onRetry }: {
 
 const PhotoColorRow = ({
   url, position, colorOptions, assignedColors, fullColors, assignable, analysis, hint,
-  onToggleColor, onMarkCommon, onApplySuggestion, onRetry,
+  onToggleColor, onMarkCommon, onApplySuggestion, onAddNewColor, onRetry,
 }: PhotoColorRowProps) => {
   const chipRefs = useRef(new Map<string, HTMLButtonElement>());
   const isCommon = assignedColors.length === 0;
   const visibleSuggestion = isCommon && assignable ? hint?.suggestion ?? null : null;
   const conflict = isCommon && assignable ? hint?.conflict ?? null : null;
+  const newColor = isCommon && assignable ? hint?.newColor ?? null : null;
+
+  const addNewColor = () => {
+    if (!newColor) return;
+    onAddNewColor(newColor.color);
+    // El chip del color nuevo recién existe en el próximo render.
+    requestAnimationFrame(() => chipRefs.current.get(newColor.color)?.focus());
+  };
   const suggestionBlocked = visibleSuggestion ? fullColors.has(visibleSuggestion.color) : false;
 
   const applySuggestion = () => {
@@ -145,9 +155,20 @@ const PhotoColorRow = ({
             )}
           </div>
         )}
+        {newColor && (
+          <div className="cia-suggestion">
+            <span className="cia-suggestion__label">
+              Parece <ColorSwatch option={newColor.color} /> {parseColorOption(newColor.color).name}, que el producto todavía no tiene
+              <small className="cia-suggestion__source"> ({SOURCE_LABEL[newColor.source]})</small>
+            </span>
+            <button type="button" className="cia-btn cia-btn--small" onClick={addNewColor}>
+              Agregar {parseColorOption(newColor.color).name} y asignar
+            </button>
+          </div>
+        )}
         {conflict && <ConflictNote conflict={conflict} />}
         {isCommon && assignable && analysis && !conflict && (
-          <AnalysisNote analysis={analysis} hasSuggestion={Boolean(visibleSuggestion)} onRetry={onRetry} />
+          <AnalysisNote analysis={analysis} hasSuggestion={Boolean(visibleSuggestion || newColor)} onRetry={onRetry} />
         )}
       </div>
     </li>

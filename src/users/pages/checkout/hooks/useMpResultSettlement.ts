@@ -10,6 +10,7 @@ import {
   type LastOrder,
   type PendingMpPurchase,
 } from '../mpPendingPurchase';
+import { forgetDeliveryDraft } from '../deliveryDraft';
 import { applyMpCancelOutcome, RELEASE_UI_TIMEOUT_MS, settlePurchasedCart } from '../mpSettlement';
 
 export type ResultStatus = 'approved' | 'pending' | 'failure' | 'unknown';
@@ -101,6 +102,7 @@ export const useMpResultSettlement = ({ status, paymentId, externalRef }: MpResu
     settledRef.current = true;
     settlePurchasedCart(lastOrder);
     forgetMpPendingPurchase();
+    forgetDeliveryDraft();
   }, [owner, status, lastOrder]);
 
   useEffect(() => {

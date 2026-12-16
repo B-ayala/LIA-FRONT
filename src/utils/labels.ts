@@ -4,8 +4,8 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = {
 };
 
 export const SHIPPING_METHOD_LABEL: Record<string, string> = {
-  correo: 'Correo Argentino',
   local: 'Retiro en local',
+  coordinar: 'Coordinar con el vendedor',
 };
 
 export const PAYMENT_STATUS_LABEL: Record<string, string> = {

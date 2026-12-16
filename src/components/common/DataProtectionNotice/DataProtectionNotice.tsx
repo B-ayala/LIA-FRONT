@@ -1,9 +1,10 @@
 import './DataProtectionNotice.css';
 
 /**
- * Leyenda de la Disp. DNPDP 10/2008 (Ley 25.326): va en los formularios que recolectan datos
- * personales. El órgano de control es hoy la AAIP, que reemplazó a la Dirección Nacional de
- * Protección de Datos Personales citada en el texto original.
+ * Aviso informativo de la Resolución AAIP 14/2018 (Ley 25.326; reemplazó a la Disp. DNPDP 10/2008):
+ * tiene que verse de forma clara y visible en cada formulario ANTES de recolectar datos personales.
+ * No se puede quitar del checkout por haber aceptado los Términos al registrarse (confirmado por
+ * el abogado, 2026-12-08).
  */
 const DataProtectionNotice = () => (
   <p className="data-protection-notice">

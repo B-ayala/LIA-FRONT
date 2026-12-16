@@ -1,4 +1,5 @@
 import { suggestColorFromName } from '../../../utils/colorNameMatch';
+import { parseColorOption } from '../../../utils/constants';
 import { suggestForColors } from '../../../utils/imageColors';
 import type { PhotoAnalysis } from './useColorSuggestions';
 
@@ -18,9 +19,11 @@ export interface PhotoConflict {
 export interface PhotoHint {
   suggestion: PhotoSuggestion | null;
   conflict: PhotoConflict | null;
+  /** Color de la paleta general que el producto todavía no tiene: se ofrece agregarlo. */
+  newColor: PhotoSuggestion | null;
 }
 
-const NO_HINT: PhotoHint = { suggestion: null, conflict: null };
+const NO_HINT: PhotoHint = { suggestion: null, conflict: null, newColor: null };
 
 /**
  * Une las dos pistas. Si el nombre y los colores de la foto no coinciden no se sugiere nada:
@@ -32,12 +35,33 @@ export const getPhotoHint = (url: string, colorOptions: string[], analysis: Phot
 
   if (nameColor && paletteColor) {
     return nameColor === paletteColor
-      ? { suggestion: { color: nameColor, source: 'both' }, conflict: null }
-      : { suggestion: null, conflict: { nameColor, paletteColor } };
+      ? { ...NO_HINT, suggestion: { color: nameColor, source: 'both' } }
+      : { ...NO_HINT, conflict: { nameColor, paletteColor } };
   }
-  if (nameColor) return { suggestion: { color: nameColor, source: 'name' }, conflict: null };
-  if (paletteColor) return { suggestion: { color: paletteColor, source: 'palette' }, conflict: null };
+  if (nameColor) return { ...NO_HINT, suggestion: { color: nameColor, source: 'name' } };
+  if (paletteColor) return { ...NO_HINT, suggestion: { color: paletteColor, source: 'palette' } };
   return NO_HINT;
+};
+
+const colorKey = (option: string): string => parseColorOption(option).name.trim().toLowerCase();
+
+/**
+ * Pista completa de la foto. Primero contra los colores del producto; si ahí no hay nada (ni
+ * sugerencia ni conflicto), contra la paleta general, y solo cuenta si es un color que el producto
+ * no tiene (comparado por nombre: "Rojo" y "Rojo|#f00" son el mismo color).
+ */
+export const getFullPhotoHint = (
+  url: string,
+  productColors: string[],
+  paletteOptions: string[],
+  analysis: PhotoAnalysis | undefined,
+): PhotoHint => {
+  const hint = getPhotoHint(url, productColors, analysis);
+  if (hint.suggestion || hint.conflict) return hint;
+  const { suggestion } = getPhotoHint(url, paletteOptions, analysis);
+  if (!suggestion) return hint;
+  const taken = new Set(productColors.map(colorKey));
+  return taken.has(colorKey(suggestion.color)) ? hint : { ...hint, newColor: suggestion };
 };
 
 /** Igual que MAX_URLS_PER_COLOR del backend (utils/colorImages.js): más fotos en un color = 400 al guardar. */

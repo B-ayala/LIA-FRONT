@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
+import type { OrderDeliveryPayload } from '../../../../services/orderService';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import DataProtectionNotice from '../../../../components/common/DataProtectionNotice/DataProtectionNotice';
 import OptionList, { type OptionItem } from './OptionList';
@@ -91,6 +92,7 @@ interface PaymentStepProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
   buyerEmail: string;
   shipping: ShippingMethod;
+  delivery: OrderDeliveryPayload | null;
   payment: PaymentMethod;
   totals: CheckoutTotals;
   onPaymentChange: (method: PaymentMethod) => void;
@@ -115,7 +117,17 @@ const PaymentStep = (props: PaymentStepProps) => {
       <div className="checkout-step__review">
         <dl className="checkout-step__review-list">
           <div><dt>Contacto</dt><dd>{props.buyerEmail}</dd></div>
-          <div><dt>Entrega</dt><dd>{SHIPPING_LABEL[props.shipping]}</dd></div>
+          <div>
+            <dt>Entrega</dt>
+            <dd>
+              {SHIPPING_LABEL[props.shipping]}
+              {props.delivery && (
+                <span className="checkout-step__review-detail">
+                  {props.delivery.locality} · WhatsApp {props.delivery.phone}
+                </span>
+              )}
+            </dd>
+          </div>
         </dl>
         <button type="button" className="checkout-step__link" onClick={props.onBack} disabled={submitting}>
           Modificar

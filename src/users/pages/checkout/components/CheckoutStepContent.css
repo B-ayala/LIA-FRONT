@@ -106,6 +106,14 @@
   overflow-wrap: anywhere;
 }
 
+.checkout-step__review-detail {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+
 .checkout-step__link {
   flex-shrink: 0;
   min-width: 44px;

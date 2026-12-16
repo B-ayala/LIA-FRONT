@@ -84,6 +84,14 @@ export interface OrderLineItemPayload {
   unitsConfig: UnitVariants[];
 }
 
+/** Datos para coordinar el envío con el vendedor (solo con `shippingMethod: 'coordinar'`). */
+export interface OrderDeliveryPayload {
+  phone: string;
+  locality: string;
+  address: string | null;
+  notes: string | null;
+}
+
 export interface CreateOrderPayload {
   buyerName: string;
   buyerEmail: string;
@@ -91,6 +99,7 @@ export interface CreateOrderPayload {
   paymentMethod: string;
   shippingMethod?: string;
   shippingCost?: number;
+  delivery?: OrderDeliveryPayload | null;
   totalPrice: number;
 }
 
@@ -191,6 +200,7 @@ export const createOrder = async (payload: CreateOrderPayload, idempotencyKey?: 
       items: payload.items,
       shippingMethod: payload.shippingMethod,
       shippingCost: payload.shippingCost,
+      delivery: payload.delivery ?? undefined,
       totalPrice: payload.totalPrice,
     }),
   });
@@ -203,13 +213,31 @@ export const createOrder = async (payload: CreateOrderPayload, idempotencyKey?: 
 
 export type NudgeResponse = 'confirmado' | 'sin_confirmar' | 'abandonado';
 
+export interface NudgeResult {
+  /** Líneas que seguían pendientes y se actualizaron (0: ya vencidas, pagadas o canceladas). */
+  applied: number;
+  /** Segundos hasta que el backend libere la reserva; null si no queda nada pendiente. */
+  expiresInSeconds: number | null;
+}
+
+const NO_PENDING_ORDERS: NudgeResult = { applied: 0, expiresInSeconds: null };
+
+const parseNudgeResult = (data: unknown): NudgeResult => {
+  const body = (data ?? {}) as { applied?: unknown; expiresInSeconds?: unknown };
+  const applied = typeof body.applied === 'number' ? body.applied : 0;
+  const seconds = body.expiresInSeconds;
+  const expiresInSeconds = typeof seconds === 'number' && Number.isFinite(seconds) ? Math.max(0, seconds) : null;
+  return { applied, expiresInSeconds };
+};
+
 /**
  * Registra la respuesta del nudge post-WhatsApp (checkout transferencia).
  * 'abandonado' cancela las órdenes y devuelve stock en el backend; el resto solo
- * deja la señal de conversión. Si falla, el sweep del backend igual las expira.
+ * deja la señal de conversión y devuelve el plazo real de la reserva. Si falla,
+ * el sweep del backend igual las expira al vencer ese plazo.
  */
-export const recordNudge = async (orderIds: string[], response: NudgeResponse): Promise<void> => {
-  if (orderIds.length === 0) return;
+export const recordNudge = async (orderIds: string[], response: NudgeResponse): Promise<NudgeResult> => {
+  if (orderIds.length === 0) return NO_PENDING_ORDERS;
 
   const res = await apiFetch(`${API_BASE_URL}/orders/nudge`, {
     method: 'POST',
@@ -221,6 +249,8 @@ export const recordNudge = async (orderIds: string[], response: NudgeResponse): 
     const err = await res.json().catch(() => ({}));
     throw new Error((err as { message?: string }).message ?? 'No se pudo registrar la respuesta.');
   }
+
+  return parseNudgeResult(await res.json().catch(() => null));
 };
 
 export interface MpPreferenceResult {
@@ -248,6 +278,7 @@ export const createMpPreference = async (
       items: payload.items,
       shippingMethod: payload.shippingMethod,
       shippingCost: payload.shippingCost,
+      delivery: payload.delivery ?? undefined,
       totalPrice: payload.totalPrice,
     }),
   });

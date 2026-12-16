@@ -18,6 +18,12 @@ const ROW_TRANSITION = { duration: 0.28, ease: [0.22, 1, 0.36, 1] as [number, nu
 const ROW_HIDDEN = { opacity: 0, height: 0, marginTop: -TOTALS_GAP_PX, y: -6 };
 const ROW_SHOWN = { opacity: 1, height: 'auto', marginTop: 0, y: 0 };
 
+const ShippingAmount = ({ totals }: { totals: CheckoutTotals }) => {
+  if (totals.shippingToArrange) return <dd className="order-summary__pending">A coordinar</dd>;
+  if (totals.shippingCost === 0) return <dd className="order-summary__free">Gratis</dd>;
+  return <dd>${formatAmount(totals.shippingCost)}</dd>;
+};
+
 const SummaryItem = ({ item, hasIssue }: { item: CheckoutItem; hasIssue: boolean }) => (
   <li className={`order-summary__item${hasIssue ? ' order-summary__item--issue' : ''}`}>
     <FadeImage
@@ -99,9 +105,7 @@ const OrderSummaryCard = ({ items, totals, issueIds }: OrderSummaryCardProps) =>
           </AnimatePresence>
           <div className="order-summary__row">
             <dt>Envío</dt>
-            <dd className={totals.shippingCost === 0 ? 'order-summary__free' : undefined}>
-              {totals.shippingCost === 0 ? 'Gratis' : `$${formatAmount(totals.shippingCost)}`}
-            </dd>
+            <ShippingAmount totals={totals} />
           </div>
           <div className="order-summary__row order-summary__row--total">
             <dt>Total</dt>

@@ -1,0 +1,112 @@
+.withdrawals-section {
+  margin-bottom: 1.25rem;
+}
+
+.withdrawals-section__title {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.withdrawals-section__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.withdrawal-card {
+  border: 1px solid var(--color-border-soft);
+  border-left-width: 4px;
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  background: var(--color-surface);
+}
+
+.withdrawal-card--progress { border-left-color: var(--color-warning-border); }
+.withdrawal-card--done { border-left-color: var(--color-success-border); }
+.withdrawal-card--closed { border-left-color: var(--color-danger-border); }
+
+.withdrawal-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.withdrawal-card__code {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.withdrawal-card__purchases {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.withdrawal-card__date {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--color-ink-subtle);
+}
+
+.withdrawal-card__hint {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.6rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+}
+
+.withdrawal-card__hint-icon {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.withdrawal-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.withdrawal-badge--progress {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-ink);
+}
+
+.withdrawal-badge--done {
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success-ink);
+}
+
+.withdrawal-badge--closed {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.withdrawal-purchase-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  font-size: 0.82rem;
+  color: var(--color-ink-muted);
+  background: var(--color-surface-muted);
+}

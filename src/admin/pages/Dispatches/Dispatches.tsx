@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { RefreshCw, Package, Store, User, Mail, SendHorizonal, ArrowUpDown, AlertTriangle } from 'lucide-react';
+import { RefreshCw, Store, User, Mail, SendHorizonal, ArrowUpDown, AlertTriangle, MessageCircle } from 'lucide-react';
 import { Box, MenuItem, Pagination, TextField } from '@mui/material';
 import { supabase } from '../../../config/supabaseClient';
 import { formatDate, formatPriceInt } from '../../../utils/formatters';
 import { SHIPPING_METHOD_LABEL, filterSelectSlotProps } from '../../../utils/labels';
 import { RANGE_NOT_SATISFIABLE_CODE, getPageRange, getTotalPages } from '../../../utils/serverPagination';
 import LiaLoader from '../../../components/common/LiaLoader/LiaLoader';
+import DispatchDeliveryContact, { type DeliveryContactColumns } from './DispatchDeliveryContact';
 import './Dispatches.css';
 import { buildCloudinaryUrl } from '../../../utils/cloudinary';
 
@@ -14,13 +15,27 @@ const THUMB = { width: 240, crop: 'limit' } as const;
 
 // Filtros, orden y paginación corren en el servidor (.range + count exact).
 const DISPATCH_COLUMNS_BASE = 'id, buyer_name, buyer_email, product_id, product_name, product_image, quantity, total_price, payment_method, payment_status, shipping_method, dispatch_status, created_at';
-const ORDER_NUMBER_COLUMN = 'order_number';
-/** Postgres "undefined_column": el script SQL de `order_number` todavía no corrió. */
+/**
+ * Columnas que agregan scripts SQL posteriores (`order_number`, datos para coordinar el envío).
+ * Si un script todavía no corrió, Despachos sigue funcionando sin mostrar esos datos.
+ */
+const OPTIONAL_COLUMN_GROUPS: readonly (readonly string[])[] = [
+    ['order_number'],
+    ['delivery_phone', 'delivery_locality', 'delivery_address', 'delivery_notes'],
+];
+/** Postgres "undefined_column". */
 const MISSING_COLUMN_CODE = '42703';
-// Sin la columna, Despachos sigue funcionando sin mostrar el número de pedido.
-let orderNumberColumnAvailable = true;
+const unavailableGroups = new Set<readonly string[]>();
 const dispatchColumns = (): string =>
-    orderNumberColumnAvailable ? `${DISPATCH_COLUMNS_BASE}, ${ORDER_NUMBER_COLUMN}` : DISPATCH_COLUMNS_BASE;
+    [DISPATCH_COLUMNS_BASE, ...OPTIONAL_COLUMN_GROUPS.filter((group) => !unavailableGroups.has(group)).flat()].join(', ');
+
+/** Grupo de columnas opcionales que nombra el error, si todavía no se había descartado. */
+const missingColumnGroup = (error: { code?: string; message: string } | null) => {
+    if (error?.code !== MISSING_COLUMN_CODE) return undefined;
+    return OPTIONAL_COLUMN_GROUPS.find(
+        (group) => !unavailableGroups.has(group) && group.some((column) => error.message.includes(column)),
+    );
+};
 
 type DispatchStatus = 'pendiente' | 'en_preparacion' | 'despachado' | 'listo_para_retiro' | 'entregado';
 type PaymentStatus = 'pagado';
@@ -44,7 +59,7 @@ const DEFAULT_SORT: SortConfig = { key: 'created_at', direction: 'desc' };
 // En la base dispatch_status puede venir null: se lo trata como 'pendiente' (igual que antes en el mapeo).
 const PENDING_FILTER = 'dispatch_status.eq.pendiente,dispatch_status.is.null';
 
-interface Dispatch {
+interface Dispatch extends DeliveryContactColumns {
     id: string;
     order_number?: number | null;
     buyer_name: string | null;
@@ -63,8 +78,8 @@ interface Dispatch {
 
 
 function ShippingIcon({ method }: { method: string | null }) {
-    if (method === 'correo') return <Package size={14} className="shipping-icon correo" />;
     if (method === 'local') return <Store size={14} className="shipping-icon local" />;
+    if (method === 'coordinar') return <MessageCircle size={14} className="shipping-icon coordinar" />;
     return <SendHorizonal size={14} className="shipping-icon" />;
 }
 
@@ -143,10 +158,8 @@ const fetchDispatchesPage = async (filters: DispatchFilters, page: number): Prom
 
     const { from, to } = getPageRange(page);
     let result = await buildQuery().range(from, to);
-    const missingOrderNumber = result.error?.code === MISSING_COLUMN_CODE
-        && result.error.message.includes(ORDER_NUMBER_COLUMN);
-    if (missingOrderNumber && orderNumberColumnAvailable) {
-        orderNumberColumnAvailable = false;
+    for (let group = missingColumnGroup(result.error); group; group = missingColumnGroup(result.error)) {
+        unavailableGroups.add(group);
         result = await buildQuery().range(from, to);
     }
     if (result.error) throw result.error;
@@ -263,8 +276,8 @@ const Dispatches = () => {
                         slotProps={filterSelectSlotProps}
                     >
                         <MenuItem value="">Todos los envíos</MenuItem>
-                        <MenuItem value="correo">Correo Argentino</MenuItem>
                         <MenuItem value="local">Retiro en local</MenuItem>
+                        <MenuItem value="coordinar">Coordinar con el vendedor</MenuItem>
                     </TextField>
                     <TextField
                         select
@@ -384,6 +397,12 @@ const Dispatches = () => {
                                                     {d.shipping_method ? (SHIPPING_METHOD_LABEL[d.shipping_method] ?? d.shipping_method) : '—'}
                                                 </span>
                                             </div>
+                                            {d.delivery_phone && (
+                                                <div className="dispatch-card-field full-width">
+                                                    <span className="field-label">Contacto para el envío</span>
+                                                    <DispatchDeliveryContact row={d} />
+                                                </div>
+                                            )}
                                             <div className="dispatch-card-field full-width">
                                                 <span className="field-label">Estado despacho</span>
                                                 <TextField
@@ -461,6 +480,7 @@ const Dispatches = () => {
                                                 <ShippingIcon method={d.shipping_method} />
                                                 {d.shipping_method ? (SHIPPING_METHOD_LABEL[d.shipping_method] ?? d.shipping_method) : '—'}
                                             </span>
+                                            <DispatchDeliveryContact row={d} />
                                         </td>
                                         <td>
                                             <TextField

@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import {
-  RefreshCw, ArrowUp, ArrowDown, Minus, Mail, CheckCircle2, ChevronRight,
+  RefreshCw, ArrowUp, ArrowDown, Minus, Mail, MessageCircle, CheckCircle2, ChevronRight,
 } from 'lucide-react';
 import type {
   Insight, InsightColumn, InsightMetric, InsightRow, InsightTable,
@@ -9,6 +9,7 @@ import {
   formatCurrency, formatNumber, formatAge, formatTime, formatDate, formatMethod,
   formatOrigin, formatGeneratedAt,
 } from './insightFormatters';
+import { buildBuyerWhatsAppUrl } from '../../../utils/buyerWhatsApp';
 
 /** Tono visual del badge de respuesta del nudge post-WhatsApp. */
 const originTone = (value: unknown): string => {
@@ -71,14 +72,27 @@ const MetricBadge = ({ metric }: { metric: InsightMetric }) => (
   </div>
 );
 
-const buildMailto = (table: InsightTable, row: InsightRow): string | null => {
+interface RowContact {
+  href: string;
+  external: boolean;
+}
+
+/** Link de contacto de la fila (mail o WhatsApp del comprador); null si falta el dato. */
+const buildRowContact = (table: InsightTable, row: InsightRow): RowContact | null => {
   const action = table.rowAction;
   if (!action) return null;
+  if (action.kind === 'contact-whatsapp') {
+    const phone = row[action.phoneKey];
+    return phone ? { href: buildBuyerWhatsAppUrl(String(phone)), external: true } : null;
+  }
   const email = row[action.emailKey];
   if (!email) return null;
   const subject = action.subjectField ? row[action.subjectField] : '';
   const body = 'Hola, te escribimos por tu pedido en Damiana Bella.';
-  return `mailto:${email}?subject=${encodeURIComponent(`Tu pedido: ${subject ?? ''}`)}&body=${encodeURIComponent(body)}`;
+  return {
+    href: `mailto:${email}?subject=${encodeURIComponent(`Tu pedido: ${subject ?? ''}`)}&body=${encodeURIComponent(body)}`,
+    external: false,
+  };
 };
 
 const ResultRow = ({ table, row }: { table: InsightTable; row: InsightRow }) => {
@@ -86,7 +100,8 @@ const ResultRow = ({ table, row }: { table: InsightTable; row: InsightRow }) => 
     table.columns.find((c) => c.format === 'bar' || c.format === 'text') ?? table.columns[0];
   const rankCol = table.columns.find((c) => c.key === 'rank');
   const metaCols = table.columns.filter((c) => c !== primary && c.key !== 'rank');
-  const mailto = buildMailto(table, row);
+  const contact = buildRowContact(table, row);
+  const ContactIcon = table.rowAction?.kind === 'contact-whatsapp' ? MessageCircle : Mail;
 
   return (
     <li className="assistant-row">
@@ -100,9 +115,14 @@ const ResultRow = ({ table, row }: { table: InsightTable; row: InsightRow }) => 
             </span>
           )}
         </div>
-        {mailto && (
-          <a className="assistant-row-action" href={mailto} title={table.rowAction?.label}>
-            <Mail size={15} aria-hidden="true" />
+        {contact && (
+          <a
+            className="assistant-row-action"
+            href={contact.href}
+            title={table.rowAction?.label}
+            {...(contact.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+          >
+            <ContactIcon size={15} aria-hidden="true" />
             <span className="sr-only">{table.rowAction?.label}</span>
           </a>
         )}

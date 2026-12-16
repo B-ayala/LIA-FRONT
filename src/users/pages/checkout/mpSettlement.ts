@@ -1,5 +1,6 @@
 import { useCartStore } from '../../../store/cartStore';
 import type { MpCancelOutcome } from '../../../services/orderService';
+import { forgetDeliveryDraft } from './deliveryDraft';
 import { forgetMpPendingPurchase, getPurchasedProductIds, type LastOrder } from './mpPendingPurchase';
 
 /**
@@ -38,6 +39,9 @@ const RESOLVED_OUTCOMES: ReadonlySet<MpCancelOutcome> = new Set(['released', 'pa
  * comprado); `held`/`error` la conservan para volver a consultar más tarde.
  */
 export const applyMpCancelOutcome = (outcome: MpCancelOutcome, lastOrder: LastOrder | null): void => {
-  if (outcome === 'paid') settlePurchasedCart(lastOrder);
+  if (outcome === 'paid') {
+    settlePurchasedCart(lastOrder);
+    forgetDeliveryDraft();
+  }
   if (RESOLVED_OUTCOMES.has(outcome)) forgetMpPendingPurchase();
 };

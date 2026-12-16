@@ -84,13 +84,7 @@ const CheckoutFlow = ({ user, items, isDirectPurchase, release }: CheckoutFlowPr
         onClose={pay.closeMpNotice}
       />
       <TermsReacceptModal terms={terms} />
-      <PurchaseNudgeModal
-        isOpen={nudge.nudgeOpen}
-        busy={nudge.nudgeBusy}
-        error={nudge.nudgeError}
-        onRespond={nudge.respond}
-        onDismiss={nudge.finish}
-      />
+      <PurchaseNudgeModal nudge={nudge} transferAmount={pay.transferCreated?.amount ?? null} />
     </div>
   );
 };

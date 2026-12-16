@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import MuiThemeScope from '../../../../components/common/MuiTheme/MuiThemeScope';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Collapse, Divider } from '@mui/material';
 import { FiChevronDown, FiChevronUp, FiShoppingBag, FiArrowLeft } from 'react-icons/fi';
@@ -16,6 +16,9 @@ import { getProductPricing } from '../../../../utils/pricing';
 import PaymentStatusNotice from './PaymentStatusNotice';
 import PurchaseItemSummary from './PurchaseItemSummary';
 import { usePurchaseProducts } from './usePurchaseProducts';
+import { indexWithdrawalsByPurchase, useMyWithdrawals } from './useMyWithdrawals';
+import MyWithdrawalsSection, { WithdrawalPurchaseNote } from './MyWithdrawalsSection';
+import type { OwnWithdrawal } from '../../../../services/withdrawalService';
 import { PAYMENT_METHOD_LABEL, SHIPPING_METHOD_LABEL } from '../../../../utils/labels';
 
 const REFRESH_INTERVAL_MS = 20_000;
@@ -41,11 +44,13 @@ const PurchaseProductDetail = ({
   purchase,
   product,
   loading,
+  withdrawal,
   onBack,
 }: {
   purchase: Purchase;
   product: Product | null;
   loading: boolean;
+  withdrawal?: OwnWithdrawal;
   onBack: () => void;
 }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
@@ -210,12 +215,13 @@ const PurchaseProductDetail = ({
             )}
           </div>
 
-          <div style={{ border: '1px solid rgba(184,165,200,0.25)', borderRadius: '12px' }}>
+          <div style={{ border: '1px solid rgba(184,165,200,0.25)', borderRadius: '12px', overflow: 'hidden' }}>
             <PaymentStatusNotice
               paymentStatus={purchase.payment_status}
               dispatchStatus={purchase.dispatch_status}
               shippingMethod={purchase.shipping_method}
             />
+            {withdrawal && <WithdrawalPurchaseNote withdrawal={withdrawal} />}
           </div>
 
           {/* Description */}
@@ -270,10 +276,11 @@ interface PurchaseItemProps {
   purchase: Purchase;
   product?: Product | null;
   index: number;
+  withdrawal?: OwnWithdrawal;
   onOpenProduct: (purchase: Purchase) => void;
 }
 
-const PurchaseItem = ({ purchase, product, index, onOpenProduct }: PurchaseItemProps) => {
+const PurchaseItem = ({ purchase, product, index, withdrawal, onOpenProduct }: PurchaseItemProps) => {
   const [expanded, setExpanded] = useState(false);
   const hasVariants = purchase.units_config && purchase.units_config.length > 0;
   const canOpenProduct = purchase.product_id !== null && String(purchase.product_id).trim() !== '';
@@ -324,6 +331,12 @@ const PurchaseItem = ({ purchase, product, index, onOpenProduct }: PurchaseItemP
         dispatchStatus={purchase.dispatch_status}
         shippingMethod={purchase.shipping_method}
       />
+      {withdrawal && (
+        <>
+          <Divider sx={{ borderColor: 'rgba(184,165,200,0.2)' }} />
+          <WithdrawalPurchaseNote withdrawal={withdrawal} />
+        </>
+      )}
 
       {/* Expand button for variants */}
       {hasVariants && (
@@ -391,6 +404,8 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
   const [error, setError] = useState<string | null>(null);
 
   const purchaseProducts = usePurchaseProducts(purchases);
+  const withdrawals = useMyWithdrawals(isOpen);
+  const withdrawalByPurchase = useMemo(() => indexWithdrawalsByPurchase(withdrawals), [withdrawals]);
   const [selectedPurchase, setSelectedPurchase] = useState<Purchase | null>(null);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -515,6 +530,7 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
             purchase={selectedPurchase}
             product={detailProduct}
             loading={detailLoading}
+            withdrawal={withdrawalByPurchase.get(selectedPurchase.id)}
             onBack={handleBack}
           />
         ) : (
@@ -524,6 +540,8 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
                 <LiaLoader size="md" />
               </div>
             )}
+
+            {!loading && <MyWithdrawalsSection withdrawals={withdrawals} />}
 
             {!loading && error && (
               <p style={{ textAlign: 'center', color: '#c0392b', padding: '1rem 0' }}>{error}</p>
@@ -568,6 +586,7 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
                     purchase={p}
                     product={purchaseProducts.get(String(p.product_id))}
                     index={index}
+                    withdrawal={withdrawalByPurchase.get(p.id)}
                     onOpenProduct={openPurchasedProduct}
                   />
                 ))}

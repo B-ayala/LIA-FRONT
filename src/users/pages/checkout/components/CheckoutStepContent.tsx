@@ -22,6 +22,9 @@ const CheckoutStepContent = ({ flow }: CheckoutStepContentProps) => {
         onNameChange={buyer.setName}
         shipping={flow.shipping}
         onShippingChange={flow.setShipping}
+        deliveryContact={flow.deliveryContact.value}
+        deliveryErrors={flow.deliveryContact.errors}
+        onDeliveryContactChange={flow.deliveryContact.setValue}
         blockReason={blockReason}
         onContinue={stepper.goToPayment}
       />
@@ -33,6 +36,7 @@ const CheckoutStepContent = ({ flow }: CheckoutStepContentProps) => {
       headingRef={stepper.headingRef}
       buyerEmail={buyer.email}
       shipping={flow.shipping}
+      delivery={flow.deliveryContact.delivery}
       payment={flow.payment}
       totals={flow.totals}
       onPaymentChange={flow.setPayment}

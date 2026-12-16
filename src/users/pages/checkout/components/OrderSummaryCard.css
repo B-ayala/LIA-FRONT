@@ -162,6 +162,11 @@
   color: var(--color-success-ink);
 }
 
+.order-summary__pending {
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
 .order-summary__row--discount {
   overflow: hidden;
   font-weight: 600;

@@ -2,24 +2,13 @@ import type { FormEvent, RefObject } from 'react';
 import OptionList, { type OptionItem } from './OptionList';
 import PillInput from './PillInput';
 import PrimaryPillButton from './PrimaryPillButton';
+import DeliveryContactFields from './DeliveryContactFields';
 import { useShippingInfo } from '../../../../hooks/useShippingInfo';
 import type { ShippingInfo } from '../../../../services/shippingInfoService';
-import { SHIPPING_COSTS, SHIPPING_LABEL, formatAmount, type ShippingMethod } from '../checkoutUtils';
+import { SHIPPING_LABEL, isCoordinatedShipping, type ShippingMethod } from '../checkoutUtils';
+import type { DeliveryContact, DeliveryContactErrors } from '../deliveryContact';
 
 const buildShippingOptions = (info: ShippingInfo): OptionItem<ShippingMethod>[] => [
-  {
-    value: 'correo',
-    title: SHIPPING_LABEL.correo,
-    aside: `$${formatAmount(SHIPPING_COSTS.correo)}`,
-    description: (
-      <>
-        <span>{info.correoDispatch}</span>
-        <span>{info.correoDelivery}</span>
-      </>
-    ),
-    disabled: true,
-    disabledReason: 'Temporalmente no disponible.',
-  },
   {
     value: 'local',
     title: SHIPPING_LABEL.local,
@@ -29,6 +18,17 @@ const buildShippingOptions = (info: ShippingInfo): OptionItem<ShippingMethod>[] 
         <span>Podés retirar el mismo día de la compra.</span>
         <span>Horario: {info.pickupHours}.</span>
         <span>Coordinamos por WhatsApp: esperá la confirmación antes de acercarte.</span>
+      </>
+    ),
+  },
+  {
+    value: 'coordinar',
+    title: SHIPPING_LABEL.coordinar,
+    aside: 'A coordinar',
+    description: (
+      <>
+        <span>Acordamos por WhatsApp el envío a tu casa o un punto de encuentro.</span>
+        <span>El costo del envío depende de la zona y se paga aparte.</span>
       </>
     ),
   },
@@ -44,6 +44,9 @@ interface DeliveryStepProps {
   onNameChange: (name: string) => void;
   shipping: ShippingMethod;
   onShippingChange: (method: ShippingMethod) => void;
+  deliveryContact: DeliveryContact;
+  deliveryErrors: DeliveryContactErrors;
+  onDeliveryContactChange: (next: DeliveryContact) => void;
   blockReason: string | null;
   onContinue: () => void;
 }
@@ -91,6 +94,13 @@ const DeliveryStep = (props: DeliveryStepProps) => {
         value={props.shipping}
         onChange={props.onShippingChange}
       />
+      {isCoordinatedShipping(props.shipping) && (
+        <DeliveryContactFields
+          value={props.deliveryContact}
+          errors={props.deliveryErrors}
+          onChange={props.onDeliveryContactChange}
+        />
+      )}
 
       <div className="checkout-step__actions">
         <PrimaryPillButton type="submit" disabled={Boolean(blockReason)} aria-describedby={blockReason ? BLOCK_REASON_ID : undefined}>

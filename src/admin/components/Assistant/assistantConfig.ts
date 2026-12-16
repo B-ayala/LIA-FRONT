@@ -1,5 +1,5 @@
 import {
-  PackageX, Flame, Store,
+  PackageX, Flame, Store, Truck,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -18,6 +18,13 @@ export const QUICK_ACTIONS: QuickAction[] = [
     description: 'Retiro en local ya pagado, falta entregar',
     endpoint: 'pickups-to-confirm',
     icon: Store,
+  },
+  {
+    id: 'deliveries-to-coordinate',
+    label: 'Envíos a coordinar',
+    description: 'Pagados con envío a coordinar, falta despachar',
+    endpoint: 'deliveries-to-coordinate',
+    icon: Truck,
   },
   {
     id: 'low-stock',

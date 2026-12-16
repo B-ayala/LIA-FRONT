@@ -18,7 +18,7 @@ import { COLOR_MAP, parseColorOption } from '../../../utils/constants';
 import { calculateDiscountPercentage, getProductPricing } from '../../../utils/pricing';
 import { fetchCategoriesTree, createCategory, deleteCategory, type Category } from '../../../services/productService';
 import { getNormalizedVariantOptions, getProductStockFromVariants, isSizeVariant, normalizeVariantOption, sanitizeProductVariants, createDefaultVariantDrafts, isPermanentVariant, withPermanentVariantDrafts } from '../../../utils/productVariants';
-import { getColorOptions, remapUrl } from '../../../utils/imagesByColor';
+import { getColorOptions, remapUrl, toggleAssign } from '../../../utils/imagesByColor';
 import { pruneVariantMaps } from './variantMapsPrune';
 import { useRememberedImageUrls } from './useRememberedImageUrls';
 import ColorImageAssignment from '../ColorImageAssignment/ColorImageAssignment';
@@ -652,6 +652,25 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
     };
 
     const { guardedUpdate: updateVariant, dialogProps: colorRemovalDialog } = useColorRemovalConfirm(variants, applyVariantUpdate);
+
+    // Una sola actualización: el color y la foto asignada entran juntos, sin estado intermedio.
+    const addColorWithPhoto = (variantIndex: number, color: string, url: string) => {
+        setVariants(prev => prev.map((variant, index) => {
+            if (index !== variantIndex) return variant;
+            const current = variant.optionsText.split(',').map(s => s.trim()).filter(Boolean);
+            const optionsText = current.includes(color) ? variant.optionsText : [...current, color].join(', ');
+            return {
+                ...variant,
+                ...syncVariantState(variant.name, optionsText, variant.stockByOption, variant.colorsByOption),
+                imagesByOption: toggleAssign(variant.imagesByOption, color, url),
+            };
+        }));
+    };
+
+    const colorPaletteOptions = useMemo(() => [
+        ...Object.keys(COLOR_MAP),
+        ...Object.entries(customPaletteColors).map(([name, hex]) => `${name}|${hex}`),
+    ], [customPaletteColors]);
 
     const updateVariantColorsByOption = (variantIndex: number, talleOption: string, selectedColors: string[]) => {
         setVariants(prev => prev.map((variant, idx) => {
@@ -1306,6 +1325,8 @@ const ProductModal = ({ isOpen, onClose, product, draft = null, onPreview }: Pro
                                                         onChange={(next) => setVariants(prev => prev.map((variant, idx) => (
                                                             idx === i ? { ...variant, imagesByOption: next } : variant
                                                         )))}
+                                                        paletteOptions={colorPaletteOptions}
+                                                        onAddColorWithPhoto={(color, url) => addColorWithPhoto(i, color, url)}
                                                         enabled={isOpen && activeTab === 'Variantes'}
                                                     />
                                                 </div>

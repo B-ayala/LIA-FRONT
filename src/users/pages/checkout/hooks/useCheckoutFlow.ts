@@ -8,10 +8,20 @@ import {
   DEFAULT_SHIPPING,
   computeCheckoutTotals,
   getCheckoutBlockReason,
+  isCoordinatedShipping,
   parseReturnShipping,
   type PaymentMethod,
   type ShippingMethod,
 } from '../checkoutUtils';
+import {
+  EMPTY_DELIVERY_CONTACT,
+  hasDeliveryErrors,
+  toDeliveryPayload,
+  validateDeliveryContact,
+  type DeliveryContact,
+  type DeliveryContactErrors,
+} from '../deliveryContact';
+import { readDeliveryDraft } from '../deliveryDraft';
 import { useCheckoutStep } from './useCheckoutStep';
 import { useCheckoutPayment } from './useCheckoutPayment';
 import { useTransferNudge } from './useTransferNudge';
@@ -48,10 +58,19 @@ export const useCheckoutFlow = (
   const clearCart = useCartStore((s) => s.clearCart);
   const [nameDraft, setNameDraft] = useState('');
   const location = useLocation();
+  // Volviendo de Mercado Pago sin pagar, la entrega que había elegido vuelve precargada.
+  const [draft] = useState(() => readDeliveryDraft(user.email));
   const [shipping, setShipping] = useState<ShippingMethod>(
-    () => parseReturnShipping(location.state) ?? DEFAULT_SHIPPING
+    () => parseReturnShipping(location.state) ?? draft?.shipping ?? DEFAULT_SHIPPING
   );
   const [payment, setPayment] = useState<PaymentMethod>(DEFAULT_PAYMENT);
+  // Si no hay datos previos, el WhatsApp de la cuenta (si lo cargó al registrarse) llega precargado.
+  const [deliveryContact, setDeliveryContact] = useState<DeliveryContact>(
+    () => draft?.contact ?? { ...EMPTY_DELIVERY_CONTACT, phone: user.phone?.trim() ?? '' }
+  );
+  const coordinated = isCoordinatedShipping(shipping);
+  const deliveryErrors: DeliveryContactErrors = coordinated ? validateDeliveryContact(deliveryContact) : {};
+  const delivery = coordinated && !hasDeliveryErrors(deliveryErrors) ? toDeliveryPayload(deliveryContact) : null;
   const sessionName = user.name.trim();
   // Nombre y e-mail salen de la sesión: el e-mail es la clave de propiedad de la venta
   // (Mis compras, cancelación MP y nudge comparan buyer_email con el usuario logueado).
@@ -60,13 +79,13 @@ export const useCheckoutFlow = (
   const totals = computeCheckoutTotals(items, shipping, payment);
   // Solo datos del comprador/precio: decide si se puede ENTRAR al paso Pago (no rebota la URL
   // mientras se verifica el stock).
-  const blockReason = getCheckoutBlockReason(totals, buyerName, buyerEmail);
+  const blockReason = getCheckoutBlockReason(totals, buyerName, buyerEmail, !hasDeliveryErrors(deliveryErrors));
   const freshness = useCartFreshness(items);
   const submitLockReason = getSubmitLockReason(freshness, releaseStatus, termsStatus);
   const stepper = useCheckoutStep(blockReason === null);
   const nudge = useTransferNudge(clearCart);
   const pay = useCheckoutPayment({
-    items, isDirectPurchase, buyerName, buyerEmail, shipping, payment, totals,
+    items, isDirectPurchase, buyerName, buyerEmail, shipping, delivery, payment, totals,
     submitBlocked: blockReason !== null || submitLockReason !== null,
     onTransferCreated: nudge.armNudge,
     onStockError: freshness.refresh,
@@ -76,6 +95,7 @@ export const useCheckoutFlow = (
     items, totals, blockReason, submitLockReason, freshness, stepper, nudge, pay, isDirectPurchase,
     buyer: { name: buyerName, email: buyerEmail, needsName: sessionName === '', setName: setNameDraft },
     shipping, setShipping, payment, setPayment,
+    deliveryContact: { value: deliveryContact, errors: deliveryErrors, delivery, setValue: setDeliveryContact },
   };
 };
 

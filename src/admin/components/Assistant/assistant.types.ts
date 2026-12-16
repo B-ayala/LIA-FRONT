@@ -30,12 +30,9 @@ export interface InsightColumn {
   align?: 'left' | 'center' | 'right';
 }
 
-export interface InsightRowAction {
-  kind: 'contact-email';
-  label: string;
-  emailKey: string;
-  subjectField?: string;
-}
+export type InsightRowAction =
+  | { kind: 'contact-email'; label: string; emailKey: string; subjectField?: string }
+  | { kind: 'contact-whatsapp'; label: string; phoneKey: string };
 
 export type InsightRow = Record<string, string | number | null>;
 

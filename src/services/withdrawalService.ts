@@ -132,3 +132,22 @@ export const updateWithdrawal = async (id: string, update: WithdrawalUpdate): Pr
   });
   if (!res.ok) throw new Error(await readMessage(res, 'No pudimos guardar los cambios. Reintentá.'));
 };
+
+/** Lo que el cliente ve de su propia solicitud: sin nota interna ni datos de revisión. */
+export interface OwnWithdrawal {
+  id: string;
+  code: string;
+  status: WithdrawalStatus;
+  order_number: number | null;
+  created_at: string;
+  resolved_at: string | null;
+  purchases: WithdrawalLinkedPurchase[];
+}
+
+/** Solicitudes del usuario logueado (el backend filtra por el email de la sesión). */
+export const getMyWithdrawals = async (signal?: AbortSignal): Promise<OwnWithdrawal[]> => {
+  const res = await apiFetch(`${WITHDRAWALS_URL}/mine`, { signal: signal ?? timeoutSignal(REQUEST_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(await readMessage(res, 'No pudimos cargar tus arrepentimientos.'));
+  const body = (await res.json().catch(() => null)) as { data?: OwnWithdrawal[] } | null;
+  return Array.isArray(body?.data) ? body.data : [];
+};

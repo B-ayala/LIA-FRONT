@@ -5,6 +5,24 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 
 ## [Unreleased]
 
+### Added
+- Asistente del panel: consulta "Envíos a coordinar" (ventas pagadas con envío a coordinar que falta despachar), con localidad, dirección y botón para escribirle al comprador por WhatsApp. Separada de "Retiros a entregar".
+- Checkout: entrega "Coordinar con el vendedor". Pide WhatsApp (precargado de la cuenta) y localidad, más dirección y aclaraciones opcionales, con validación al salir de cada campo. El envío figura "A coordinar" y no suma al total; los datos viajan en el pedido y en el mensaje de WhatsApp. Admin > Despachos los muestra con link a WhatsApp y suma el filtro. Requiere el backend y el script SQL nuevos.
+- Mis compras: si el usuario pidió un arrepentimiento, aparece la sección "Tu arrepentimiento" con código, estado y qué sigue, y la compra vinculada muestra el aviso con el estado. Sin solicitudes no se muestra nada; se refresca cada 20 s como las compras.
+
+### Fixed
+- Checkout: si el comprador vuelve de Mercado Pago sin pagar, la forma de entrega y los datos para coordinar (WhatsApp, localidad, dirección y aclaraciones) vuelven precargados y se pueden modificar. Se guardan solo en la pestaña y para esa cuenta; se borran al pagar.
+
+### Removed
+- Correo Argentino: se quitó del tipo de envío del checkout (ya no se ofrecía). Las ventas viejas con Correo se siguen mostrando en Despachos.
+
+### Changed
+- Modal de transferencia ("¿Pudiste completar tu compra?"): la X, Escape, el clic afuera y "No, cancelar mi pedido" piden confirmación antes de liberar la reserva; si el cliente no confirma, la reserva se mantiene.
+- "Todavía no lo envié" ya no cierra el modal: informa cuánto tiempo queda (y hasta qué hora) para transferir y mandar el comprobante, según el vencimiento real de la reserva, y repite el alias y el monto con botón "Copiar".
+- Leyenda de datos personales (Res. AAIP 14/2018): más discreta en todos los formularios (11 px, peso normal, gris con contraste AA). Sigue visible: es obligatoria.
+- Checkout: se quitó la opción "Correo Argentino" (estaba deshabilitada); las entregas son "Retiro en local" y "Coordinar con el vendedor".
+- Admin > Variantes > Fotos por color: el análisis también compara contra la paleta general; si una foto es de un color que el producto no tiene, ofrece "Agregar <color> y asignar". Ya no hace falta elegir los colores antes de analizar.
+
 ### Fixed (auditoría juez 2026-12-05)
 - N-001: al volver de Mercado Pago sin pagar se piden liberar las ventas guardadas en la pestaña y la referencia de la compra por separado; si el servidor no encuentra la reserva, la pantalla ya no dice que la liberó.
 - N-005/N-007: el detalle y el carrito respetan el tope de 20 unidades por producto (mensaje visible al llegar); un producto con stock vacío se toma como sin stock.

@@ -8,6 +8,7 @@ import {
   createOrder,
   createMpPreference,
   INVALID_PRODUCT_PRICE_MESSAGE,
+  type OrderDeliveryPayload,
 } from '../../../../services/orderService';
 import {
   buildOrderItemsPayload,
@@ -18,6 +19,7 @@ import {
   type ShippingMethod,
 } from '../checkoutUtils';
 import { saveMpPendingPurchase, type LastOrder } from '../mpPendingPurchase';
+import { forgetDeliveryDraft, saveDeliveryDraft } from '../deliveryDraft';
 import { closePendingWindow, navigatePendingWindow, openPendingWindow } from '../whatsAppWindow';
 import { useIdempotencyKey, useWatchdog } from './useCheckoutSafeguards';
 import { usePageRestore } from './usePageRestore';
@@ -29,6 +31,8 @@ interface CheckoutPaymentInput {
   buyerName: string;
   buyerEmail: string;
   shipping: ShippingMethod;
+  /** Datos de entrega ya validados; solo con envío a coordinar. */
+  delivery: OrderDeliveryPayload | null;
   payment: PaymentMethod;
   totals: CheckoutTotals;
   /** Hay un motivo para no enviar (verificando stock, reserva anterior en curso, ítems inválidos). */
@@ -83,7 +87,7 @@ const buildLastOrder = (items: CheckoutItem[], totals: CheckoutTotals, isDirect:
 /** Envío del pedido (transferencia o Mercado Pago) con idempotencia y protecciones anti doble envío. */
 export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment => {
   const {
-    items, isDirectPurchase, shipping, payment, totals, submitBlocked, onTransferCreated, onStockError,
+    items, isDirectPurchase, shipping, delivery, payment, totals, submitBlocked, onTransferCreated, onStockError,
   } = input;
   const [submitting, setSubmitting] = useState(false);
   const [mpError, setMpError] = useState('');
@@ -104,6 +108,7 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
     items: orderItemsPayload,
     shippingMethod: shipping,
     shippingCost: totals.shippingCost,
+    delivery,
     totalPrice: totals.grandTotal,
   };
   const stockError = stockFailure?.fingerprint === itemsFingerprint ? stockFailure.error : null;
@@ -128,7 +133,7 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
   });
 
   const idempotencyKeyFor = (kind: PaymentMethod): string =>
-    idempotency.get(JSON.stringify([kind, itemsFingerprint, shipping, totals.shippingCost, totals.grandTotal, buyerName, buyerEmail]));
+    idempotency.get(JSON.stringify([kind, itemsFingerprint, shipping, delivery, totals.shippingCost, totals.grandTotal, buyerName, buyerEmail]));
 
   const reportFailure = (err: unknown, fallback: string) => {
     if (err instanceof CheckoutStockError) {
@@ -151,7 +156,9 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
     try {
       // La key se conserva tras el éxito: un reenvío accidental devuelve la misma venta.
       const orderIds = await createOrder({ ...orderBase, paymentMethod: 'transfer' }, idempotencyKeyFor('transfer'));
-      const whatsappUrl = buildWhatsAppUrl(buildWhatsAppMessage(items, shipping, totals));
+      // El pedido ya lleva la entrega: un borrador de un intento previo con MP queda viejo.
+      forgetDeliveryDraft();
+      const whatsappUrl = buildWhatsAppUrl(buildWhatsAppMessage(items, shipping, totals, delivery));
       const windowOpened = navigatePendingWindow(popup, whatsappUrl);
       setTransferCreated({ orderIds, amount: totals.grandTotal, whatsappUrl, windowOpened });
       onTransferCreated(orderIds);
@@ -199,6 +206,7 @@ export const useCheckoutPayment = (input: CheckoutPaymentInput): CheckoutPayment
         ownerEmail: buyerEmail,
         lastOrder: buildLastOrder(items, totals, isDirectPurchase, shipping),
       });
+      saveDeliveryDraft(buyerEmail, shipping, delivery);
       redirectWatchdog.arm();
       window.location.assign(init_point);
     } catch (err) {
