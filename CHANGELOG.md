@@ -6,6 +6,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com) y el proyecto ad
 ## [Unreleased]
 
 ### Added
+- Admin > Arrepentimientos: botón "Eliminar" (tachito) en cada solicitud, con confirmación "¿Estás seguro?". La solicitud deja de verse en el panel y en "Mis compras" del cliente. Requiere el backend y el script SQL nuevos.
+
+### Changed
+- Mis compras: los arrepentimientos ya no se mezclan con la lista de compras. Si el usuario pidió alguno aparece el botón "Ver mi(s) arrepentimiento(s)" con la cantidad, que abre su propia vista con "Volver a mis compras". El aviso en la compra vinculada se mantiene.
+
+### Added
 - Asistente del panel: consulta "Envíos a coordinar" (ventas pagadas con envío a coordinar que falta despachar), con localidad, dirección y botón para escribirle al comprador por WhatsApp. Separada de "Retiros a entregar".
 - Checkout: entrega "Coordinar con el vendedor". Pide WhatsApp (precargado de la cuenta) y localidad, más dirección y aclaraciones opcionales, con validación al salir de cada campo. El envío figura "A coordinar" y no suma al total; los datos viajan en el pedido y en el mensaje de WhatsApp. Admin > Despachos los muestra con link a WhatsApp y suma el filtro. Requiere el backend y el script SQL nuevos.
 - Mis compras: si el usuario pidió un arrepentimiento, aparece la sección "Tu arrepentimiento" con código, estado y qué sigue, y la compra vinculada muestra el aviso con el estado. Sin solicitudes no se muestra nada; se refresca cada 20 s como las compras.

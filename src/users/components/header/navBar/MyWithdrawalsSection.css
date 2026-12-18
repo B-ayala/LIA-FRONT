@@ -2,11 +2,83 @@
   margin-bottom: 1.25rem;
 }
 
-.withdrawals-section__title {
-  margin: 0 0 0.6rem;
+.withdrawals-section__empty {
+  margin: 0;
+  padding: 2rem 1rem;
+  text-align: center;
   font-size: 0.95rem;
-  font-weight: 600;
+  color: var(--color-ink-subtle);
+}
+
+.withdrawals-entry {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 12px;
+  background: var(--color-surface-muted);
   color: var(--color-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.withdrawals-entry:hover {
+  border-color: var(--primary-accent);
+}
+
+.withdrawals-entry:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.withdrawals-entry__icon {
+  flex-shrink: 0;
+  color: var(--primary-accent);
+}
+
+.withdrawals-entry__label {
+  flex: 1;
+}
+
+.withdrawals-entry__count {
+  min-width: 1.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning-ink);
+  font-size: 0.78rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.modal-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0.25rem 0;
+  border: none;
+  background: none;
+  color: var(--primary-accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.modal-back-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .withdrawals-section__list {

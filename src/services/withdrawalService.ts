@@ -133,6 +133,15 @@ export const updateWithdrawal = async (id: string, update: WithdrawalUpdate): Pr
   if (!res.ok) throw new Error(await readMessage(res, 'No pudimos guardar los cambios. Reintentá.'));
 };
 
+/** Borrado lógico (admin): deja de verse en el panel y en "Mis compras"; la base conserva la constancia. */
+export const deleteWithdrawal = async (id: string): Promise<void> => {
+  const res = await apiFetch(`${WITHDRAWALS_URL}/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    signal: timeoutSignal(REQUEST_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(await readMessage(res, 'No pudimos eliminar la solicitud. Reintentá.'));
+};
+
 /** Lo que el cliente ve de su propia solicitud: sin nota interna ni datos de revisión. */
 export interface OwnWithdrawal {
   id: string;

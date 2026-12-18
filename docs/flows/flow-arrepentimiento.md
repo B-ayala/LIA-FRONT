@@ -17,15 +17,18 @@ Que cualquier comprador pueda pedir la revocación de una compra a distancia sin
 2. En /arrepentimiento completa nombre, email, qué compró y, si quiere, el N° de pedido (lo ve en "Mis compras"). Con sesión, nombre y email vienen precargados.
 3. Al enviar recibe el código ARR-… en pantalla. No se envía mail: puede copiarlo.
 4. El admin ve la solicitud en Admin > Arrepentimientos, con las compras vinculadas por email, la pasa a "En gestión" y luego a "Resuelta" o "Rechazada" con una nota interna.
+5. Con sesión, el cliente sigue su solicitud desde "Mis compras" → botón "Ver mi(s) arrepentimiento(s)", que abre una vista aparte (código, estado y qué sigue) con "Volver a mis compras". La compra vinculada muestra además el aviso con el estado.
 
 ## Caminos alternativos
 - Sin N° de pedido: se vincula por email; si no hay coincidencia queda marcada "Requiere revisión manual".
 - Admin con sesión abierta: la ruta no lo redirige a /admin.
+- El admin elimina una solicitud (tachito → "¿Estás seguro?" → Eliminar): desaparece del panel y de "Mis compras" del cliente; si era la única, el botón de "Mis compras" deja de mostrarse.
 
 ## Errores esperados
 - Campos inválidos -> error por campo, no se envía.
 - 429 -> "Hiciste varios intentos seguidos. Esperá unos minutos".
 - 500 o red caída -> mensaje humano; lo escrito se conserva para reintentar.
+- Falla al eliminar (admin) -> la tarjeta queda y muestra el error en lenguaje humano.
 - Columna `order_number` ausente en la base -> Ventas y Despachos siguen funcionando sin mostrar el número.
 
 ## Diagrama

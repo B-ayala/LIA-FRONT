@@ -1,13 +1,16 @@
-import { useState } from 'react';
-import { AlertTriangle, Check, Mail, User } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { AlertTriangle, Check, Mail, Trash2, User } from 'lucide-react';
 import { formatDate, formatPriceInt } from '../../../utils/formatters';
 import {
   WITHDRAWAL_STATUSES,
   WITHDRAWAL_STATUS_LABEL,
+  deleteWithdrawal,
   updateWithdrawal,
   type Withdrawal,
   type WithdrawalStatus,
 } from '../../../services/withdrawalService';
+
+const ConfirmationModal = lazy(() => import('../../../components/common/Modal/ConfirmationModal'));
 
 export const ADMIN_NOTE_MAX_LENGTH = 1000;
 
@@ -16,6 +19,7 @@ type SaveFeedback = { kind: 'success' | 'error'; text: string } | null;
 interface WithdrawalCardProps {
   withdrawal: Withdrawal;
   onSaved: () => void;
+  onDeleted: () => void;
 }
 
 const LinkedSales = ({ withdrawal }: { withdrawal: Withdrawal }) => {
@@ -38,18 +42,34 @@ const LinkedSales = ({ withdrawal }: { withdrawal: Withdrawal }) => {
   );
 };
 
-const WithdrawalCard = ({ withdrawal, onSaved }: WithdrawalCardProps) => {
+const WithdrawalCard = ({ withdrawal, onSaved, onDeleted }: WithdrawalCardProps) => {
   const [status, setStatus] = useState<WithdrawalStatus>(withdrawal.status);
   const [note, setNote] = useState(withdrawal.admin_note ?? '');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<SaveFeedback>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const busy = saving || deleting;
 
   const dirty = status !== withdrawal.status || note !== (withdrawal.admin_note ?? '');
   const statusId = `withdrawal-status-${withdrawal.id}`;
   const noteId = `withdrawal-note-${withdrawal.id}`;
 
+  const handleDelete = async () => {
+    if (busy) return;
+    setDeleting(true);
+    setFeedback(null);
+    try {
+      await deleteWithdrawal(withdrawal.id);
+      onDeleted();
+    } catch (error) {
+      setFeedback({ kind: 'error', text: (error as Error).message });
+      setDeleting(false);
+    }
+  };
+
   const handleSave = async () => {
-    if (saving || !dirty) return;
+    if (busy || !dirty) return;
     setSaving(true);
     setFeedback(null);
     try {
@@ -64,7 +84,7 @@ const WithdrawalCard = ({ withdrawal, onSaved }: WithdrawalCardProps) => {
   };
 
   return (
-    <article className="admin-card withdrawal-admin-card">
+    <article className="admin-card withdrawal-admin-card" aria-busy={deleting || undefined}>
       <header className="withdrawal-admin-head">
         <div>
           <h2 className="withdrawal-admin-code">{withdrawal.code}</h2>
@@ -96,7 +116,7 @@ const WithdrawalCard = ({ withdrawal, onSaved }: WithdrawalCardProps) => {
       <div className="withdrawal-admin-controls">
         <div className="withdrawal-admin-field">
           <label htmlFor={statusId}>Estado</label>
-          <select id={statusId} value={status} onChange={(e) => setStatus(e.currentTarget.value as WithdrawalStatus)} disabled={saving}>
+          <select id={statusId} value={status} onChange={(e) => setStatus(e.currentTarget.value as WithdrawalStatus)} disabled={busy}>
             {WITHDRAWAL_STATUSES.map((value) => (
               <option key={value} value={value}>{WITHDRAWAL_STATUS_LABEL[value]}</option>
             ))}
@@ -106,21 +126,47 @@ const WithdrawalCard = ({ withdrawal, onSaved }: WithdrawalCardProps) => {
           <label htmlFor={noteId}>Nota interna</label>
           <textarea
             id={noteId} rows={2} value={note} maxLength={ADMIN_NOTE_MAX_LENGTH}
-            onChange={(e) => setNote(e.currentTarget.value)} disabled={saving}
+            onChange={(e) => setNote(e.currentTarget.value)} disabled={busy}
           />
         </div>
       </div>
 
       <div className="withdrawal-admin-actions">
+        <button
+          type="button"
+          className="withdrawal-admin-delete"
+          onClick={() => setConfirmingDelete(true)}
+          disabled={busy}
+          aria-label={`Eliminar la solicitud ${withdrawal.code}`}
+          title="Eliminar"
+        >
+          <Trash2 size={16} aria-hidden="true" />
+          <span>{deleting ? 'Eliminando…' : 'Eliminar'}</span>
+        </button>
         {feedback && (
           <span className={`withdrawal-admin-feedback withdrawal-admin-feedback--${feedback.kind}`} role="status">
             {feedback.kind === 'success' && <Check size={14} aria-hidden="true" />} {feedback.text}
           </span>
         )}
-        <button type="button" className="admin-btn-primary" onClick={handleSave} disabled={!dirty || saving}>
+        <button type="button" className="admin-btn-primary" onClick={handleSave} disabled={!dirty || busy}>
           {saving ? 'Guardando…' : 'Guardar'}
         </button>
       </div>
+
+      {confirmingDelete && (
+        <Suspense fallback={null}>
+          <ConfirmationModal
+            isOpen
+            status="error"
+            title={`¿Eliminar la solicitud ${withdrawal.code}?`}
+            message="Deja de verse en este panel y en “Mis compras” del cliente. ¿Estás seguro?"
+            actionButtonText="Eliminar"
+            cancelButtonText="Cancelar"
+            onActionClick={() => void handleDelete()}
+            onClose={() => setConfirmingDelete(false)}
+          />
+        </Suspense>
+      )}
     </article>
   );
 };

@@ -201,7 +201,42 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 0.75rem;
+}
+
+/* Acción destructiva: a la izquierda y sin relleno, para no competir con "Guardar". */
+.withdrawal-admin-delete {
+    margin-right: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: var(--color-danger);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.withdrawal-admin-delete:hover:not(:disabled) {
+    background: var(--color-danger-bg);
+    border-color: var(--color-danger-border);
+}
+
+.withdrawal-admin-delete:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+}
+
+.withdrawal-admin-delete:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .withdrawal-admin-feedback {

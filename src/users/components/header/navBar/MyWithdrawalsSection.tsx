@@ -1,4 +1,4 @@
-import { FiCheckCircle, FiClock, FiRefreshCw, FiXCircle } from 'react-icons/fi';
+import { FiCheckCircle, FiChevronRight, FiClock, FiRefreshCw, FiRotateCcw, FiXCircle } from 'react-icons/fi';
 import type { IconType } from 'react-icons';
 import {
   WITHDRAWAL_STATUS_LABEL,
@@ -84,15 +84,35 @@ export const WithdrawalPurchaseNote = ({ withdrawal }: { withdrawal: OwnWithdraw
   </div>
 );
 
-/** Solo aparece si el usuario pidió algún arrepentimiento: sin solicitudes no ocupa lugar. */
+/** Acceso desde "Mis compras": solo aparece si el usuario pidió algún arrepentimiento. */
+export const MyWithdrawalsEntry = ({ count, onOpen }: { count: number; onOpen: () => void }) => {
+  if (count === 0) return null;
+  return (
+    <button type="button" className="withdrawals-entry" onClick={onOpen}>
+      <FiRotateCcw size={18} aria-hidden="true" className="withdrawals-entry__icon" />
+      <span className="withdrawals-entry__label">
+        {count === 1 ? 'Ver mi arrepentimiento' : 'Ver mis arrepentimientos'}
+      </span>
+      <span className="withdrawals-entry__count" aria-label={`${count} ${count === 1 ? 'solicitud' : 'solicitudes'}`}>
+        {count}
+      </span>
+      <FiChevronRight size={18} aria-hidden="true" />
+    </button>
+  );
+};
+
+/** Vista propia de los arrepentimientos, separada de la lista de compras. */
 const MyWithdrawalsSection = ({ withdrawals }: { withdrawals: OwnWithdrawal[] }) => {
-  if (withdrawals.length === 0) return null;
+  if (withdrawals.length === 0) {
+    return (
+      <p className="withdrawals-section__empty" role="status">
+        No tenés solicitudes de arrepentimiento.
+      </p>
+    );
+  }
 
   return (
-    <section className="withdrawals-section" aria-labelledby="my-withdrawals-title" aria-live="polite">
-      <h3 id="my-withdrawals-title" className="withdrawals-section__title">
-        {withdrawals.length === 1 ? 'Tu arrepentimiento' : 'Tus arrepentimientos'}
-      </h3>
+    <section className="withdrawals-section" aria-label="Mis arrepentimientos" aria-live="polite">
       <ul className="withdrawals-section__list">
         {withdrawals.map((w) => <WithdrawalCard key={w.id} withdrawal={w} />)}
       </ul>

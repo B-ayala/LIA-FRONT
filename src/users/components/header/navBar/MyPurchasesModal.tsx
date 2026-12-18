@@ -17,7 +17,7 @@ import PaymentStatusNotice from './PaymentStatusNotice';
 import PurchaseItemSummary from './PurchaseItemSummary';
 import { usePurchaseProducts } from './usePurchaseProducts';
 import { indexWithdrawalsByPurchase, useMyWithdrawals } from './useMyWithdrawals';
-import MyWithdrawalsSection, { WithdrawalPurchaseNote } from './MyWithdrawalsSection';
+import MyWithdrawalsSection, { MyWithdrawalsEntry, WithdrawalPurchaseNote } from './MyWithdrawalsSection';
 import type { OwnWithdrawal } from '../../../../services/withdrawalService';
 import { PAYMENT_METHOD_LABEL, SHIPPING_METHOD_LABEL } from '../../../../utils/labels';
 
@@ -40,6 +40,17 @@ const badgeStyle = {
   color: 'var(--text-dark)',
 } as const;
 
+const BackToPurchasesButton = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" className="modal-back-button" onClick={onClick}>
+    <FiArrowLeft size={16} aria-hidden="true" />
+    Volver a mis compras
+  </button>
+);
+
+type ModalView = 'purchases' | 'withdrawals';
+
+const MODAL_TITLE = { purchases: 'Mis compras', withdrawals: 'Mis arrepentimientos' } as const;
+
 const PurchaseProductDetail = ({
   purchase,
   product,
@@ -59,26 +70,7 @@ const PurchaseProductDetail = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <button
-        type="button"
-        onClick={onBack}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.4rem',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          color: 'var(--primary-accent)',
-          fontWeight: 500,
-          fontSize: '0.9rem',
-          padding: '0.25rem 0',
-          fontFamily: 'inherit',
-        }}
-      >
-        <FiArrowLeft size={16} />
-        Volver a mis compras
-      </button>
+      <BackToPurchasesButton onClick={onBack} />
 
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}>
@@ -407,6 +399,7 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
   const withdrawals = useMyWithdrawals(isOpen);
   const withdrawalByPurchase = useMemo(() => indexWithdrawalsByPurchase(withdrawals), [withdrawals]);
   const [selectedPurchase, setSelectedPurchase] = useState<Purchase | null>(null);
+  const [view, setView] = useState<ModalView>('purchases');
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -435,6 +428,7 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
   const handleClose = () => {
     detailRequestId.current++;
     onClose();
+    setView('purchases');
     setSelectedPurchase(null);
     setDetailProduct(null);
   };
@@ -523,7 +517,7 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title={selectedPurchase ? 'Detalle de compra' : 'Mis compras'}>
+    <Modal isOpen={isOpen} onClose={handleClose} title={selectedPurchase ? 'Detalle de compra' : MODAL_TITLE[view]}>
       <div style={{ paddingTop: '0.5rem' }}>
         {selectedPurchase ? (
           <PurchaseProductDetail
@@ -533,6 +527,11 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
             withdrawal={withdrawalByPurchase.get(selectedPurchase.id)}
             onBack={handleBack}
           />
+        ) : view === 'withdrawals' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <BackToPurchasesButton onClick={() => setView('purchases')} />
+            <MyWithdrawalsSection withdrawals={withdrawals} />
+          </div>
         ) : (
           <>
             {loading && (
@@ -541,7 +540,7 @@ const MyPurchasesModalContent = ({ isOpen, onClose, email }: MyPurchasesModalPro
               </div>
             )}
 
-            {!loading && <MyWithdrawalsSection withdrawals={withdrawals} />}
+            {!loading && <MyWithdrawalsEntry count={withdrawals.length} onOpen={() => setView('withdrawals')} />}
 
             {!loading && error && (
               <p style={{ textAlign: 'center', color: '#c0392b', padding: '1rem 0' }}>{error}</p>

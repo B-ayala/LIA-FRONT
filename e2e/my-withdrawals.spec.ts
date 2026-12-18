@@ -1,6 +1,7 @@
 /**
- * Arrepentimientos en "Mis compras": la sección aparece solo si el usuario pidió alguno, muestra
- * código + estado, y la compra vinculada lleva el aviso. Si el endpoint falla, las compras siguen visibles.
+ * Arrepentimientos en "Mis compras": no se mezclan con la lista de compras. Si el usuario pidió alguno
+ * aparece un botón que abre su propia vista (código + estado) y la compra vinculada lleva el aviso.
+ * Si el endpoint falla, las compras siguen visibles.
  *
  * Pre-condición: servidor de dev corriendo en http://localhost:5173 y viewport de escritorio
  * (el menú de perfil se abre desde el header). Backend y Supabase simulados con page.route().
@@ -43,25 +44,34 @@ const openMyPurchases = async (page: Page) => {
 test.describe('Arrepentimientos en Mis compras', () => {
   test.skip(({ isMobile }) => isMobile, 'El menú de perfil del header es de escritorio');
 
-  test('con un arrepentimiento: sección con código y estado, y aviso en la compra', async ({ page }) => {
+  test('con un arrepentimiento: botón aparte que abre su vista, y aviso en la compra', async ({ page }) => {
     await mockSession(page);
     await page.route('**/api/withdrawals/mine', (route) => fulfillJson(route, 200, { success: true, data: [WITHDRAWAL] }));
     await openMyPurchases(page);
 
-    const section = page.getByRole('region', { name: 'Tu arrepentimiento' });
+    // En la lista de compras no se muestra la tarjeta del arrepentimiento, solo el acceso y el aviso.
+    await expect(page.getByRole('region', { name: 'Mis arrepentimientos' })).toHaveCount(0);
+    await expect(page.getByText('Arrepentimiento ARR-2026-0007')).toBeVisible();
+
+    await page.getByRole('button', { name: /ver mi arrepentimiento/i }).click();
+    const section = page.getByRole('region', { name: 'Mis arrepentimientos' });
     await expect(section).toBeVisible();
     await expect(section.getByText('ARR-2026-0007')).toBeVisible();
     await expect(section.getByText('En gestión')).toBeVisible();
     await expect(section.getByText('Pedido #1001 · Campera Test')).toBeVisible();
-    await expect(page.getByText('Arrepentimiento ARR-2026-0007')).toBeVisible();
+    await expect(page.getByText('1 compra', { exact: true })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Volver a mis compras' }).click();
+    await expect(page.getByText('1 compra', { exact: true })).toBeVisible();
+    await expect(section).toHaveCount(0);
   });
 
-  test('sin arrepentimientos: la sección no aparece', async ({ page }) => {
+  test('sin arrepentimientos (o el admin los eliminó): no aparece el botón', async ({ page }) => {
     await mockSession(page);
     await page.route('**/api/withdrawals/mine', (route) => fulfillJson(route, 200, { success: true, data: [] }));
     await openMyPurchases(page);
 
-    await expect(page.getByRole('region', { name: /arrepentimiento/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /ver mis? arrepentimientos?/i })).toHaveCount(0);
     await expect(page.getByText(/Arrepentimiento ARR-/)).toHaveCount(0);
   });
 
@@ -70,7 +80,7 @@ test.describe('Arrepentimientos en Mis compras', () => {
     await page.route('**/api/withdrawals/mine', (route) => fulfillJson(route, 500, { message: 'boom' }));
     await openMyPurchases(page);
 
-    await expect(page.getByRole('region', { name: /arrepentimiento/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /ver mis? arrepentimientos?/i })).toHaveCount(0);
     await expect(page.getByText('1 compra', { exact: true })).toBeVisible();
   });
 });

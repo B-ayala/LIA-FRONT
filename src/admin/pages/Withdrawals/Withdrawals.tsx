@@ -54,6 +54,16 @@ const Withdrawals = () => {
     void load(true);
   }, [load]);
 
+  // Si se eliminó la única tarjeta de una página que no es la primera, se vuelve a la anterior
+  // (el cambio de página dispara la carga); si no, se recarga la misma sin loader.
+  const handleDeleted = () => {
+    if (rows.length === 1 && currentPage > 1) {
+      setPageState({ key: statusFilter, page: currentPage - 1 });
+      return;
+    }
+    void load(false);
+  };
+
   return (
     <div className="admin-withdrawals-page">
       <div className="admin-page-header admin-flex-between">
@@ -126,7 +136,12 @@ const Withdrawals = () => {
         <>
           <div className="withdrawals-list">
             {rows.map((withdrawal) => (
-              <WithdrawalCard key={withdrawal.id} withdrawal={withdrawal} onSaved={() => void load(false)} />
+              <WithdrawalCard
+                key={withdrawal.id}
+                withdrawal={withdrawal}
+                onSaved={() => void load(false)}
+                onDeleted={handleDeleted}
+              />
             ))}
           </div>
           {totalPages > 1 && (
